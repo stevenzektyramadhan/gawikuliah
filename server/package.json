@@ -1,0 +1,22 @@
+{
+  "name": "planner-kuliah-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
+    "db:migrate": "node src/db/migrate.js",
+    "test": "node --test tests/*.test.js",
+    "lint": "node --check api/index.js src/index.js src/app.js src/config/env.js src/db/client.js src/db/migrate.js src/utils/email.js src/utils/reminders.js src/middleware/auth.js src/middleware/errorHandler.js src/middleware/rateLimit.js src/middleware/security.js src/middleware/validate.js src/controllers/auth.controller.js src/controllers/courses.controller.js src/controllers/schedules.controller.js src/controllers/tasks.controller.js src/controllers/dashboard.controller.js src/controllers/study.controller.js"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.14.0",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "zod": "^3.24.2"
+  }
+}

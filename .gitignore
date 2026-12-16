@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Environment variables (kecuali template .env.example)
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Build & tool caches
+dist/
+client/dist/
+.vite/
+client/.vite/
+.vercel/
+coverage/
+
+# Local SQLite / libSQL databases
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+
+# Workspace & AI agent docs (tidak di-push ke GitHub)
+.multibrain/
+files/

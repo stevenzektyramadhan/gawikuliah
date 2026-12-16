@@ -1,0 +1,74 @@
+:root {
+  /* Palet warna utama sesuai UI-UX.md */
+  --color-primary: #4F46E5;
+  --color-primary-hover: #4338CA;
+  --color-primary-soft: #EEF2FF;
+  --color-bg: #F8FAFC;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #FCFCFD;
+  --color-today-bg: #FAFBFF;
+  --color-border: #E2E8F0;
+  --color-text: #0F172A;
+  --color-text-secondary: #64748B;
+  --color-danger: #DC2626;
+  --color-danger-soft: #FEF2F2;
+  --color-danger-border: #FECACA;
+  --color-warning: #D97706;
+  --color-warning-soft: #FFFBEB;
+  --color-success: #16A34A;
+  --color-success-soft: #F0FDF4;
+  --color-neutral-soft: #F1F5F9;
+
+  /* Tipografi */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --text-base: 1rem;
+  --text-sm: 0.875rem;
+  --text-title: 1.5rem;
+
+  /* Spasi kelipatan 4px */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  /* Sudut & bayangan */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.75rem;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.14);
+
+  /* Layout */
+  --sidebar-width: 13.5rem;
+  --mobile-topbar-height: 3.5rem;
+  --mobile-bottomnav-height: 4rem;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-primary: #6366F1;
+  --color-primary-hover: #818CF8;
+  --color-primary-soft: rgba(99, 102, 241, 0.18);
+  --color-bg: #0B1120;
+  --color-surface: #111827;
+  --color-surface-muted: #0F172A;
+  --color-today-bg: #172036;
+  --color-border: #1F2937;
+  --color-text: #F1F5F9;
+  --color-text-secondary: #94A3B8;
+  --color-danger: #F87171;
+  --color-danger-soft: rgba(248, 113, 113, 0.15);
+  --color-danger-border: rgba(248, 113, 113, 0.4);
+  --color-warning: #FBBF24;
+  --color-warning-soft: rgba(251, 191, 36, 0.15);
+  --color-success: #4ADE80;
+  --color-success-soft: rgba(74, 222, 128, 0.15);
+  --color-neutral-soft: #1E293B;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.55);
+}
