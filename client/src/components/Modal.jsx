@@ -3,7 +3,7 @@ import { useEffect, useId, useRef } from 'react';
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function Modal({ isOpen, title, onClose, children }) {
+export function Modal({ isOpen, title, footer = null, onClose, children }) {
   const titleId = useId();
   const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
@@ -15,17 +15,26 @@ export function Modal({ isOpen, title, onClose, children }) {
     }
 
     const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const panel = panelRef.current;
 
     if (panel) {
-      const focusables = panel.querySelectorAll(FOCUSABLE_SELECTOR);
-      // Pindahkan fokus ke field/tombol pertama di dalam konten modal
-      const targetFocus =
-        Array.from(focusables).find(
-          (el) => !el.classList.contains('modal-close')
-        ) || focusables[0];
-      if (targetFocus && typeof targetFocus.focus === 'function') {
-        targetFocus.focus();
+      const explicitAutofocus = panel.querySelector(
+        '[data-autofocus="true"]:not([disabled])'
+      );
+      if (explicitAutofocus && typeof explicitAutofocus.focus === 'function') {
+        explicitAutofocus.focus();
+      } else {
+        const focusables = panel.querySelectorAll(FOCUSABLE_SELECTOR);
+        // Pindahkan fokus ke field/tombol pertama di dalam konten modal
+        const targetFocus =
+          Array.from(focusables).find(
+            (el) => !el.classList.contains('modal-close')
+          ) || focusables[0];
+        if (targetFocus && typeof targetFocus.focus === 'function') {
+          targetFocus.focus();
+        }
       }
     }
 
@@ -60,6 +69,7 @@ export function Modal({ isOpen, title, onClose, children }) {
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousOverflow;
       if (previousFocus && typeof previousFocus.focus === 'function') {
         previousFocus.focus();
       }
@@ -99,7 +109,14 @@ export function Modal({ isOpen, title, onClose, children }) {
             ×
           </button>
         </div>
-        {children}
+        {footer ? (
+          <>
+            <div className="modal-body">{children}</div>
+            <div className="modal-footer">{footer}</div>
+          </>
+        ) : (
+          <div className="modal-slot">{children}</div>
+        )}
       </div>
     </div>
   );

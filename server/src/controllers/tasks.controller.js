@@ -49,7 +49,7 @@ function formatTask(row, subtasks = []) {
 const TASK_SELECT = `SELECT
   t.id,
   t.user_id,
-  t.course_id,
+  c.id AS course_id,
   c.nama AS course_nama,
   c.warna AS course_warna,
   t.judul,
@@ -61,7 +61,7 @@ const TASK_SELECT = `SELECT
   t.created_at,
   t.updated_at
 FROM tasks t
-LEFT JOIN courses c ON c.id = t.course_id AND c.user_id = t.user_id`;
+LEFT JOIN courses c ON c.id = t.course_id AND c.user_id = t.user_id AND c.deleted_at IS NULL`;
 
 async function attachSubtasks(taskRows) {
   if (taskRows.length === 0) {
@@ -98,7 +98,7 @@ async function assertCourseBelongsToUser(courseId, userId) {
   }
 
   const result = await db.execute({
-    sql: 'SELECT id FROM courses WHERE id = ? AND user_id = ?',
+    sql: 'SELECT id FROM courses WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
     args: [courseId, userId],
   });
 
@@ -109,7 +109,7 @@ async function assertCourseBelongsToUser(courseId, userId) {
 
 async function fetchTaskById(taskId, userId) {
   const result = await db.execute({
-    sql: `${TASK_SELECT} WHERE t.id = ? AND t.user_id = ?`,
+    sql: `${TASK_SELECT} WHERE t.id = ? AND t.user_id = ? AND t.deleted_at IS NULL`,
     args: [taskId, userId],
   });
 
@@ -167,7 +167,7 @@ export async function listTasks(req, res, next) {
       limit,
     } = req.query;
 
-    const conditions = ['t.user_id = ?'];
+    const conditions = ['t.user_id = ?', 't.deleted_at IS NULL'];
     const args = [req.user.id];
 
     if (status) {
@@ -176,7 +176,7 @@ export async function listTasks(req, res, next) {
     }
 
     if (course_id !== undefined) {
-      conditions.push('t.course_id = ?');
+      conditions.push('c.id = ?');
       args.push(course_id);
     }
 
@@ -198,7 +198,10 @@ export async function listTasks(req, res, next) {
 
     const whereClause = conditions.join(' AND ');
     const countResult = await db.execute({
-      sql: `SELECT COUNT(*) AS total FROM tasks t WHERE ${whereClause}`,
+      sql: `SELECT COUNT(*) AS total
+            FROM tasks t
+            LEFT JOIN courses c ON c.id = t.course_id AND c.user_id = t.user_id AND c.deleted_at IS NULL
+            WHERE ${whereClause}`,
       args,
     });
     const total = Number(countResult.rows[0]?.total ?? 0);
@@ -456,21 +459,45 @@ export async function deleteTask(req, res, next) {
       throw new HttpError(404, 'NOT_FOUND', 'Tugas tidak ditemukan.');
     }
 
-    await db.batch(
-      [
-        {
-          sql: 'DELETE FROM subtasks WHERE task_id = ?',
-          args: [taskId],
-        },
-        {
-          sql: 'DELETE FROM tasks WHERE id = ? AND user_id = ?',
-          args: [taskId, req.user.id],
-        },
-      ],
-      'write'
-    );
+    // Soft-delete tugas saja agar sub-tugas ikut kembali saat di-restore
+    await db.execute({
+      sql: "UPDATE tasks SET deleted_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND user_id = ? AND deleted_at IS NULL",
+      args: [taskId, req.user.id],
+    });
 
-    return ok(res, { deleted: true }, { message: 'Tugas berhasil dihapus.' });
+    return ok(
+      res,
+      { deleted: true, id: taskId },
+      { message: 'Tugas berhasil dihapus.' }
+    );
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function restoreTask(req, res, next) {
+  try {
+    const taskId = parsePositiveId(req.params.id);
+    const deletedRes = await db.execute({
+      sql: 'SELECT id FROM tasks WHERE id = ? AND user_id = ? AND deleted_at IS NOT NULL',
+      args: [taskId, req.user.id],
+    });
+
+    if (deletedRes.rows.length === 0) {
+      throw new HttpError(
+        404,
+        'NOT_FOUND',
+        'Tugas yang dihapus tidak ditemukan.'
+      );
+    }
+
+    await db.execute({
+      sql: "UPDATE tasks SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ? AND user_id = ?",
+      args: [taskId, req.user.id],
+    });
+
+    const task = await fetchTaskById(taskId, req.user.id);
+    return ok(res, { task }, { message: 'Tugas berhasil dikembalikan.' });
   } catch (err) {
     return next(err);
   }
@@ -489,8 +516,9 @@ export async function sendTaskReminders(req, res, next) {
       db.execute({
         sql: `SELECT t.id, t.judul, t.deadline, c.nama AS course_nama
               FROM tasks t
-              LEFT JOIN courses c ON c.id = t.course_id AND c.user_id = t.user_id
+              LEFT JOIN courses c ON c.id = t.course_id AND c.user_id = t.user_id AND c.deleted_at IS NULL
               WHERE t.user_id = ?
+                AND t.deleted_at IS NULL
                 AND t.status != 'done'
                 AND t.deadline >= ?
                 AND t.deadline <= ?

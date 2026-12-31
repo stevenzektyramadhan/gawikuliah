@@ -7,7 +7,7 @@ Aplikasi web dinamis untuk mahasiswa mengelola mata kuliah, jadwal kuliah minggu
 - **Mata Kuliah (`/courses`)**: CRUD mata kuliah (SKS 1–6, dosen, warna preset), filter semester, arsip mata kuliah (`is_archived`), nilai huruf (`A`–`E`), dan pelacakan kehadiran (`+ Hadir`, `+ Absen`, `Reset`, serta sisa jatah absen 75%).
 - **Jadwal Mingguan (`/schedule`)**: Grid 7 kolom (desktop) & tab per hari (HP), deteksi jadwal bentrok (`409 SCHEDULE_CONFLICT`), `link_kelas`, ekspor kalender ke file `.ics`, dan mode cetak/PDF.
 - **Tugas & Deadline (`/tasks`)**: CRUD tugas, status satu klik (`Belum` / `Dikerjakan` / `Selesai`), hitung mundur real-time dengan badge warna, pencarian debounce 300ms, filter & pengurutan, pagination, sub-tugas (checklist), tampilan **Daftar / Kanban / Kalender Bulanan**, pengingat email H-1 via Brevo, dan mode cetak/PDF.
-- **IPK & Simulasi Nilai (`/grades`)**: Perhitungan IPK kumulatif, IPS per semester, ubah nilai langsung, dan kalkulator simulasi target nilai UAS.
+- **IPK & Simulasi Nilai (`/grades`)**: Perhitungan IPK, IPS per semester, ubah nilai langsung, dan kalkulator simulasi target nilai UAS.
 - **Fokus & Catatan Belajar (`/study`)**: Pomodoro timer (Fokus 25 mnt / Istirahat 5 & 15 mnt) dengan ring progres melingkar, pencatatan riwayat sesi fokus, dan CRUD catatan belajar per mata kuliah.
 - **Dashboard (`/dashboard`)**: Ringkasan total SKS aktif, statistik tugas, Quick Actions, jadwal hari ini dengan indikator kelas yang sedang berlangsung, deadline terdekat dengan tombol selesai cepat, dan panduan onboarding untuk pengguna baru.
 - **Tampilan & PWA**: Mode terang/gelap, responsif 360px–1280px, notifikasi browser (Web Notifications API), serta dukungan PWA (`manifest.webmanifest`, `sw.js`).

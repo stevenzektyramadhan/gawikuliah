@@ -10,7 +10,9 @@ export function ResetPasswordPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
 
-  const [token, setToken] = useState(searchParams.get('token') || '');
+  const urlToken = searchParams.get('token') || '';
+  const hasUrlToken = Boolean(urlToken.trim());
+  const [token, setToken] = useState(urlToken);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [touched, setTouched] = useState({});
@@ -19,7 +21,7 @@ export function ResetPasswordPage() {
 
   const errors = {};
   if (!token.trim()) {
-    errors.token = 'Token reset wajib diisi.';
+    errors.token = 'Kode reset wajib diisi.';
   }
   if (password.length < 8) {
     errors.password = 'Password baru minimal 8 karakter.';
@@ -44,7 +46,9 @@ export function ResetPasswordPage() {
     setSubmitting(true);
     try {
       await resetPasswordApi({ token: token.trim(), password });
-      showToast('Password berhasil diatur ulang. Silakan login.');
+      showToast('Password berhasil diatur ulang. Silakan masuk.', 'success', {
+        persistOnNavigate: true,
+      });
       navigate('/login', { replace: true });
     } catch (err) {
       setServerError(
@@ -66,34 +70,43 @@ export function ResetPasswordPage() {
         </div>
         <div className="auth-header">
           <h1>Atur Ulang Password</h1>
-          <p>Buat password baru untuk akun GawiKuliah Anda.</p>
+          <p>Buat password baru untuk akun GawiKuliah-mu.</p>
         </div>
 
         <form className="form" onSubmit={handleSubmit} noValidate>
           {serverError && (
             <div className="form-banner-error" role="alert">
-              {serverError}
+              <p style={{ margin: 0 }}>{serverError}</p>
+              <p style={{ margin: '0.5rem 0 0' }}>
+                <Link to="/forgot-password">Minta tautan reset baru</Link>
+              </p>
             </div>
           )}
 
-          <div className="form-field">
-            <label htmlFor="reset-token" className="form-label">
-              Token Reset
-            </label>
-            <input
-              id="reset-token"
-              type="text"
-              className={`form-input${touched.token && errors.token ? ' form-input-error' : ''}`}
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              onBlur={() => setTouched((prev) => ({ ...prev, token: true }))}
-              placeholder="Tempel token reset password"
-              required
-            />
-            {touched.token && errors.token && (
-              <p className="field-error">{errors.token}</p>
-            )}
-          </div>
+          {hasUrlToken ? (
+            <div className="form-banner-success" role="status">
+              Tautan reset terdeteksi. Silakan buat password baru di bawah ini.
+            </div>
+          ) : (
+            <div className="form-field">
+              <label htmlFor="reset-token" className="form-label">
+                Kode Reset
+              </label>
+              <input
+                id="reset-token"
+                type="text"
+                className={`form-input${touched.token && errors.token ? ' form-input-error' : ''}`}
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+                onBlur={() => setTouched((prev) => ({ ...prev, token: true }))}
+                placeholder="Tempel kode reset dari emailmu"
+                required
+              />
+              {touched.token && errors.token && (
+                <p className="field-error">{errors.token}</p>
+              )}
+            </div>
+          )}
 
           <div className="form-field">
             <label htmlFor="reset-password" className="form-label">

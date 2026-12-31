@@ -4,6 +4,7 @@ import {
   createTaskApi,
   deleteTaskApi,
   getTasksApi,
+  restoreTaskApi,
   sendTaskRemindersApi,
   updateSubtaskApi,
   updateTaskApi,
@@ -40,9 +41,11 @@ export function TasksPage() {
     total_pages: 1,
   });
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState('');
 
   const [viewMode, setViewMode] = useState('list');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [searchInput, setSearchInput] = useState('');
   const debouncedQuery = useDebounce(searchInput, 300);
   const [statusFilter, setStatusFilter] = useState('');
@@ -63,14 +66,14 @@ export function TasksPage() {
   const [deletingTask, setDeletingTask] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  const hasActiveFilters = Boolean(
-    debouncedQuery.trim() ||
-      statusFilter ||
-      courseFilter ||
-      priorityFilter ||
-      overdueOnly ||
-      sortBy !== 'deadline_asc'
-  );
+  const activeFilterCount =
+    (statusFilter ? 1 : 0) +
+    (courseFilter ? 1 : 0) +
+    (priorityFilter ? 1 : 0) +
+    (overdueOnly ? 1 : 0) +
+    (sortBy !== 'deadline_asc' ? 1 : 0);
+
+  const hasActiveFilters = Boolean(debouncedQuery.trim() || activeFilterCount > 0);
 
   const formCourses = useMemo(() => {
     const active = courses.filter((c) => !c.is_archived);
@@ -106,6 +109,7 @@ export function TasksPage() {
       if (data.pagination) {
         setPagination(data.pagination);
       }
+      setHasLoaded(true);
       notifyUpcomingDeadlines(nextTasks);
     } catch (err) {
       setError(err?.message || 'Gagal memuat daftar tugas.');
@@ -172,7 +176,7 @@ export function TasksPage() {
     try {
       const res = await sendTaskRemindersApi(getLocalNow());
       if (res.sent) {
-        showToast(`Pengingat ${res.count} deadline dikirim ke email Anda.`);
+        showToast(`Pengingat ${res.count} deadline dikirim ke emailmu.`);
       } else if (res.count === 0) {
         showToast('Tidak ada tugas jatuh tempo dalam 24 jam ke depan.');
       } else {
@@ -246,16 +250,38 @@ export function TasksPage() {
     }
   }
 
+  async function handleUndoDeleteTask(task) {
+    setUpdatingTaskId(task.id);
+    try {
+      await restoreTaskApi(task.id);
+      await loadTasks();
+      showToast(`Tugas "${task.judul}" dikembalikan.`);
+    } catch (err) {
+      showToast(
+        err?.message || `Gagal mengembalikan tugas "${task.judul}".`,
+        'error'
+      );
+    } finally {
+      setUpdatingTaskId(null);
+    }
+  }
+
   async function handleConfirmDelete() {
     if (!deletingTask) {
       return;
     }
+    const target = deletingTask;
     setDeleting(true);
     try {
-      await deleteTaskApi(deletingTask.id);
-      showToast('Tugas berhasil dihapus.');
+      await deleteTaskApi(target.id);
       setDeletingTask(null);
       await loadTasks();
+      showToast(`Tugas "${target.judul}" dihapus.`, 'success', {
+        action: {
+          label: 'Urungkan',
+          onClick: () => handleUndoDeleteTask(target),
+        },
+      });
     } catch (err) {
       showToast(err?.message || 'Gagal menghapus tugas.', 'error');
     } finally {
@@ -315,8 +341,8 @@ export function TasksPage() {
         className="card toolbar-card no-print"
         aria-label="Filter dan urutan tugas"
       >
-        <div className="toolbar-grid">
-          <div className="form-field">
+        <div className="task-filter-top">
+          <div className="form-field task-search-field">
             <label htmlFor="task-search" className="form-label">
               Cari Tugas
             </label>
@@ -333,6 +359,78 @@ export function TasksPage() {
             />
           </div>
 
+          <div className="task-filter-mobile-actions">
+            <button
+              type="button"
+              className={`btn ${activeFilterCount > 0 ? 'btn-primary' : 'btn-secondary'}`}
+              aria-expanded={mobileFiltersOpen}
+              aria-controls="task-filters-panel"
+              onClick={() => setMobileFiltersOpen((prev) => !prev)}
+            >
+              <span>
+                Filter{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+              </span>
+            </button>
+            {(hasActiveFilters || searchInput) && (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={resetFilters}
+              >
+                Reset Filter
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div
+          className="filter-chip-row"
+          role="group"
+          aria-label="Filter cepat status tugas"
+        >
+          <button
+            type="button"
+            className={`filter-chip${!statusFilter && !overdueOnly ? ' active' : ''}`}
+            onClick={() => {
+              setStatusFilter('');
+              setOverdueOnly(false);
+              setPage(1);
+            }}
+          >
+            Semua
+          </button>
+          {STATUS_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              className={`filter-chip${statusFilter === opt.value && !overdueOnly ? ' active' : ''}`}
+              onClick={() => {
+                setStatusFilter(opt.value);
+                setOverdueOnly(false);
+                setPage(1);
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            className={`filter-chip${overdueOnly ? ' active' : ''}`}
+            onClick={() => {
+              setOverdueOnly((prev) => !prev);
+              setStatusFilter('');
+              setPage(1);
+            }}
+          >
+            Terlambat
+          </button>
+        </div>
+
+        <div
+          id="task-filters-panel"
+          className={`task-filters-collapsible${mobileFiltersOpen ? ' open' : ''}`}
+        >
+        <div className="toolbar-grid toolbar-grid-3">
           <div className="form-field">
             <label htmlFor="filter-status" className="form-label">
               Status
@@ -482,15 +580,18 @@ export function TasksPage() {
               onClick={resetFilters}
               disabled={!hasActiveFilters && !searchInput}
             >
-              Reset filter
+              Reset Filter
             </button>
           </div>
         </div>
+        </div>
       </section>
 
-      {loading && <ListSkeleton count={3} />}
+      {loading && !hasLoaded && (
+        <ListSkeleton count={3} label="Memuat daftar tugas..." />
+      )}
 
-      {!loading && error && (
+      {!loading && error && !hasLoaded && (
         <section className="state-box" role="alert">
           <p>{error}</p>
           <button
@@ -503,7 +604,16 @@ export function TasksPage() {
         </section>
       )}
 
-      {!loading && !error && tasks.length === 0 && viewMode === 'list' && (
+      {!loading && error && hasLoaded && (
+        <div className="form-banner-error" role="alert" style={{ marginBottom: 'var(--space-4)' }}>
+          {error}{' '}
+          <button type="button" className="btn btn-ghost" onClick={loadTasks}>
+            Coba lagi
+          </button>
+        </div>
+      )}
+
+      {hasLoaded && !(error && tasks.length === 0) && tasks.length === 0 && viewMode === 'list' && (
         hasActiveFilters ? (
           <EmptyState
             title="Tidak ada tugas yang cocok"
@@ -521,7 +631,7 @@ export function TasksPage() {
         )
       )}
 
-      {!loading && !error && viewMode === 'list' && tasks.length > 0 && (
+      {hasLoaded && viewMode === 'list' && tasks.length > 0 && (
         <>
           <section className="task-list" aria-label="Daftar tugas">
             {tasks.map((task) => (
@@ -568,7 +678,7 @@ export function TasksPage() {
         </>
       )}
 
-      {!loading && !error && viewMode === 'kanban' && (
+      {hasLoaded && viewMode === 'kanban' && (
         <TaskKanban
           tasks={tasks}
           updatingTaskId={updatingTaskId}
@@ -578,7 +688,7 @@ export function TasksPage() {
         />
       )}
 
-      {!loading && !error && viewMode === 'calendar' && (
+      {hasLoaded && viewMode === 'calendar' && (
         <TaskCalendar
           tasks={tasks}
           updatingTaskId={updatingTaskId}
@@ -610,7 +720,7 @@ export function TasksPage() {
         title="Hapus Tugas"
         message={
           deletingTask
-            ? `Yakin ingin menghapus tugas "${deletingTask.judul}"?`
+            ? `Yakin ingin menghapus tugas "${deletingTask.judul}"? Kamu masih bisa menekan "Urungkan" sesaat setelah menghapus, sebelum data dibersihkan permanen dalam 30 hari.`
             : ''
         }
         loading={deleting}

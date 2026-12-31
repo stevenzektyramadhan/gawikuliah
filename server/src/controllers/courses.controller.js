@@ -31,6 +31,11 @@ function formatCourse(row) {
   };
 }
 
+function getUtcNowStr(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}`;
+}
+
 const COURSE_SELECT = `SELECT
   c.id,
   c.user_id,
@@ -49,12 +54,12 @@ const COURSE_SELECT = `SELECT
   c.updated_at,
   COUNT(CASE WHEN t.id IS NOT NULL AND t.status != 'done' THEN 1 END) AS tugas_belum_selesai
 FROM courses c
-LEFT JOIN tasks t ON t.course_id = c.id AND t.user_id = c.user_id`;
+LEFT JOIN tasks t ON t.course_id = c.id AND t.user_id = c.user_id AND t.deleted_at IS NULL`;
 
 async function fetchCourseById(courseId, userId) {
   const result = await db.execute({
     sql: `${COURSE_SELECT}
-          WHERE c.id = ? AND c.user_id = ?
+          WHERE c.id = ? AND c.user_id = ? AND c.deleted_at IS NULL
           GROUP BY c.id`,
     args: [courseId, userId],
   });
@@ -65,7 +70,7 @@ async function fetchCourseById(courseId, userId) {
 export async function listCourses(req, res, next) {
   try {
     const { archived, semester } = req.query;
-    const conditions = ['c.user_id = ?'];
+    const conditions = ['c.user_id = ?', 'c.deleted_at IS NULL'];
     const args = [req.user.id];
 
     if (archived === 'true') {
@@ -334,28 +339,18 @@ export async function deleteCourse(req, res, next) {
       throw new HttpError(404, 'NOT_FOUND', 'Mata kuliah tidak ditemukan.');
     }
 
-    // Hapus jadwal & catatan terkait dan lepaskan tugas/pomodoro dalam satu transaksi
+    // Soft-delete mata kuliah & jadwal terkait dengan timestamp yang sama
+    // agar tugas/catatan otomatis terhubung kembali jika pengguna membatalkan hapus
+    const deletedAt = getUtcNowStr();
     await db.batch(
       [
         {
-          sql: 'DELETE FROM schedules WHERE course_id = ?',
-          args: [courseId],
+          sql: 'UPDATE schedules SET deleted_at = ? WHERE course_id = ? AND deleted_at IS NULL',
+          args: [deletedAt, courseId],
         },
         {
-          sql: "UPDATE tasks SET course_id = NULL, updated_at = datetime('now') WHERE course_id = ? AND user_id = ?",
-          args: [courseId, req.user.id],
-        },
-        {
-          sql: "UPDATE study_notes SET course_id = NULL, updated_at = datetime('now') WHERE course_id = ? AND user_id = ?",
-          args: [courseId, req.user.id],
-        },
-        {
-          sql: 'UPDATE pomodoro_sessions SET course_id = NULL WHERE course_id = ? AND user_id = ?',
-          args: [courseId, req.user.id],
-        },
-        {
-          sql: 'DELETE FROM courses WHERE id = ? AND user_id = ?',
-          args: [courseId, req.user.id],
+          sql: 'UPDATE courses SET deleted_at = ?, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
+          args: [deletedAt, deletedAt, courseId, req.user.id],
         },
       ],
       'write'
@@ -363,8 +358,91 @@ export async function deleteCourse(req, res, next) {
 
     return ok(
       res,
-      { deleted: true },
+      { deleted: true, id: courseId },
       { message: 'Mata kuliah berhasil dihapus.' }
+    );
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function restoreCourse(req, res, next) {
+  try {
+    const courseId = parsePositiveId(req.params.id);
+    const deletedRes = await db.execute({
+      sql: 'SELECT id, deleted_at, is_archived FROM courses WHERE id = ? AND user_id = ? AND deleted_at IS NOT NULL',
+      args: [courseId, req.user.id],
+    });
+
+    const courseRow = deletedRes.rows[0];
+    if (!courseRow) {
+      throw new HttpError(
+        404,
+        'NOT_FOUND',
+        'Mata kuliah yang dihapus tidak ditemukan.'
+      );
+    }
+
+    await db.execute({
+      sql: "UPDATE courses SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ? AND user_id = ?",
+      args: [courseId, req.user.id],
+    });
+
+    const schedRes = await db.execute({
+      sql: 'SELECT id, hari, jam_mulai, jam_selesai FROM schedules WHERE course_id = ? AND deleted_at = ?',
+      args: [courseId, courseRow.deleted_at],
+    });
+
+    let restoredSchedules = 0;
+    let skippedSchedules = 0;
+    const isArchived = Boolean(Number(courseRow.is_archived ?? 0));
+
+    for (const sched of schedRes.rows) {
+      if (!isArchived) {
+        const conflictRes = await db.execute({
+          sql: `SELECT s.id
+                FROM schedules s
+                INNER JOIN courses c ON c.id = s.course_id
+                WHERE c.user_id = ?
+                  AND c.deleted_at IS NULL
+                  AND c.is_archived = 0
+                  AND s.deleted_at IS NULL
+                  AND s.id != ?
+                  AND s.hari = ?
+                  AND ? < s.jam_selesai
+                  AND ? > s.jam_mulai
+                LIMIT 1`,
+          args: [
+            req.user.id,
+            sched.id,
+            Number(sched.hari),
+            sched.jam_mulai,
+            sched.jam_selesai,
+          ],
+        });
+        if (conflictRes.rows.length > 0) {
+          skippedSchedules += 1;
+          continue;
+        }
+      }
+
+      await db.execute({
+        sql: 'UPDATE schedules SET deleted_at = NULL WHERE id = ?',
+        args: [sched.id],
+      });
+      restoredSchedules += 1;
+    }
+
+    const course = await fetchCourseById(courseId, req.user.id);
+
+    return ok(
+      res,
+      {
+        course,
+        restored_schedules: restoredSchedules,
+        skipped_schedules: skippedSchedules,
+      },
+      { message: 'Mata kuliah berhasil dikembalikan.' }
     );
   } catch (err) {
     return next(err);

@@ -5,9 +5,11 @@ import {
   createScheduleApi,
   deleteScheduleApi,
   getSchedulesApi,
+  restoreScheduleApi,
   updateScheduleApi,
 } from '../api/schedules.js';
 import { useFetch } from '../hooks/useFetch.js';
+import { formatTimeId } from '../utils/date.js';
 import { downloadSchedulesIcs } from '../utils/ics.js';
 import { useToast } from '../components/Toast.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
@@ -22,7 +24,7 @@ export function SchedulePage() {
   const { showToast } = useToast();
   const navigate = useNavigate();
 
-  const { data, loading, error, refetch } = useFetch(
+  const { data, initialLoading, hasLoaded, error, refetch } = useFetch(
     async () => {
       const [schedData, courseData] = await Promise.all([
         getSchedulesApi(),
@@ -100,16 +102,35 @@ export function SchedulePage() {
     }
   }
 
+  async function handleUndoDeleteSchedule(schedule) {
+    try {
+      await restoreScheduleApi(schedule.id);
+      await refetch();
+      showToast(`Jadwal "${schedule.course_nama}" dikembalikan.`);
+    } catch (err) {
+      showToast(
+        err?.message || `Gagal mengembalikan jadwal "${schedule.course_nama}".`,
+        'error'
+      );
+    }
+  }
+
   async function handleConfirmDelete() {
     if (!deletingSchedule) {
       return;
     }
+    const target = deletingSchedule;
     setDeleting(true);
     try {
-      await deleteScheduleApi(deletingSchedule.id);
-      showToast('Jadwal kuliah berhasil dihapus.');
+      await deleteScheduleApi(target.id);
       setDeletingSchedule(null);
       await refetch();
+      showToast(`Jadwal "${target.course_nama}" dihapus.`, 'success', {
+        action: {
+          label: 'Urungkan',
+          onClick: () => handleUndoDeleteSchedule(target),
+        },
+      });
     } catch (err) {
       showToast(err?.message || 'Gagal menghapus jadwal.', 'error');
     } finally {
@@ -160,9 +181,11 @@ export function SchedulePage() {
         </div>
       </header>
 
-      {loading && <ScheduleSkeleton />}
+      {initialLoading && (
+        <ScheduleSkeleton label="Memuat jadwal kuliah..." />
+      )}
 
-      {!loading && error && (
+      {!initialLoading && error && !hasLoaded && (
         <section className="state-box" role="alert">
           <p>{error}</p>
           <button type="button" className="btn btn-primary" onClick={refetch}>
@@ -171,7 +194,7 @@ export function SchedulePage() {
         </section>
       )}
 
-      {!loading && !error && courses.length === 0 && (
+      {hasLoaded && courses.length === 0 && (
         <EmptyState
           title="Belum ada mata kuliah aktif"
           description="Tambahkan minimal satu mata kuliah aktif terlebih dahulu sebelum membuat jadwal kuliah."
@@ -180,7 +203,7 @@ export function SchedulePage() {
         />
       )}
 
-      {!loading && !error && courses.length > 0 && schedules.length === 0 && (
+      {hasLoaded && courses.length > 0 && schedules.length === 0 && (
         <EmptyState
           title="Jadwal kuliah masih kosong"
           description="Mulai susun jadwal kuliah mingguan agar mudah memantau kelas hari ini."
@@ -189,7 +212,7 @@ export function SchedulePage() {
         />
       )}
 
-      {!loading && !error && schedules.length > 0 && (
+      {hasLoaded && schedules.length > 0 && (
         <ScheduleGrid
           schedules={schedules}
           onEdit={openEditModal}
@@ -222,7 +245,7 @@ export function SchedulePage() {
         title="Hapus Jadwal Kuliah"
         message={
           deletingSchedule
-            ? `Yakin ingin menghapus jadwal "${deletingSchedule.course_nama}" (${deletingSchedule.jam_mulai}–${deletingSchedule.jam_selesai})?`
+            ? `Yakin ingin menghapus jadwal "${deletingSchedule.course_nama}" (${formatTimeId(deletingSchedule.jam_mulai)}–${formatTimeId(deletingSchedule.jam_selesai)})? Kamu masih bisa menekan "Urungkan" sesaat setelah menghapus (dihapus permanen setelah 30 hari).`
             : ''
         }
         loading={deleting}

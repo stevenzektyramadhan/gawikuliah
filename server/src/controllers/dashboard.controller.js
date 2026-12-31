@@ -22,7 +22,7 @@ export async function getDashboardSummary(req, res, next) {
                   COALESCE(SUM(CASE WHEN status != 'done' AND deadline < ? THEN 1 ELSE 0 END), 0) AS terlambat,
                   COALESCE(SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END), 0) AS selesai
                 FROM tasks
-                WHERE user_id = ?`,
+                WHERE user_id = ? AND deleted_at IS NULL`,
           args: [now, req.user.id],
         }),
         db.execute({
@@ -30,7 +30,7 @@ export async function getDashboardSummary(req, res, next) {
                   COUNT(*) AS total_matkul_aktif,
                   COALESCE(SUM(sks), 0) AS total_sks
                 FROM courses
-                WHERE user_id = ? AND is_archived = 0`,
+                WHERE user_id = ? AND is_archived = 0 AND deleted_at IS NULL`,
           args: [req.user.id],
         }),
         db.execute({
@@ -44,7 +44,7 @@ export async function getDashboardSummary(req, res, next) {
                   s.link_kelas
                 FROM schedules s
                 INNER JOIN courses c ON c.id = s.course_id
-                WHERE c.user_id = ? AND c.is_archived = 0 AND s.hari = ?
+                WHERE c.user_id = ? AND c.is_archived = 0 AND c.deleted_at IS NULL AND s.deleted_at IS NULL AND s.hari = ?
                 ORDER BY s.jam_mulai ASC, s.id ASC`,
           args: [req.user.id, todayHari],
         }),
@@ -58,8 +58,8 @@ export async function getDashboardSummary(req, res, next) {
                   c.nama AS course_nama,
                   c.warna AS course_warna
                 FROM tasks t
-                LEFT JOIN courses c ON c.id = t.course_id AND c.user_id = t.user_id
-                WHERE t.user_id = ? AND t.status != 'done'
+                LEFT JOIN courses c ON c.id = t.course_id AND c.user_id = t.user_id AND c.deleted_at IS NULL
+                WHERE t.user_id = ? AND t.deleted_at IS NULL AND t.status != 'done'
                 ORDER BY t.deadline ASC, t.id ASC
                 LIMIT 5`,
           args: [req.user.id],

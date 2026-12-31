@@ -1,22 +1,30 @@
 :root {
-  /* Palet warna utama sesuai UI-UX.md */
+  /* Palet warna utama sesuai UI-UX.md (kontras WCAG AA >= 4.5:1) */
   --color-primary: #4F46E5;
+  --color-primary-btn: #4F46E5;
   --color-primary-hover: #4338CA;
+  --color-primary-text: #4F46E5;
   --color-primary-soft: #EEF2FF;
   --color-bg: #F8FAFC;
   --color-surface: #FFFFFF;
   --color-surface-muted: #FCFCFD;
   --color-today-bg: #FAFBFF;
-  --color-border: #E2E8F0;
+  --color-border: #CBD5E1;
   --color-text: #0F172A;
-  --color-text-secondary: #64748B;
+  --color-text-secondary: #475569;
+  --color-placeholder: #475569;
   --color-danger: #DC2626;
+  --color-danger-btn: #DC2626;
   --color-danger-soft: #FEF2F2;
   --color-danger-border: #FECACA;
-  --color-warning: #D97706;
+  --color-warning: #B45309;
   --color-warning-soft: #FFFBEB;
-  --color-success: #16A34A;
+  --color-success: #15803D;
   --color-success-soft: #F0FDF4;
+  --color-toast-success-bg: #15803D;
+  --color-toast-error-bg: #B91C1C;
+  --color-input-disabled-bg: #E2E8F0;
+  --color-input-disabled-text: #334155;
   --color-neutral-soft: #F1F5F9;
 
   /* Tipografi */
@@ -51,22 +59,30 @@
 [data-theme='dark'] {
   color-scheme: dark;
   --color-primary: #6366F1;
-  --color-primary-hover: #818CF8;
-  --color-primary-soft: rgba(99, 102, 241, 0.18);
+  --color-primary-btn: #4F46E5;
+  --color-primary-hover: #4338CA;
+  --color-primary-text: #A5B4FC;
+  --color-primary-soft: rgba(99, 102, 241, 0.22);
   --color-bg: #0B1120;
   --color-surface: #111827;
   --color-surface-muted: #0F172A;
   --color-today-bg: #172036;
-  --color-border: #1F2937;
+  --color-border: #334155;
   --color-text: #F1F5F9;
-  --color-text-secondary: #94A3B8;
-  --color-danger: #F87171;
-  --color-danger-soft: rgba(248, 113, 113, 0.15);
-  --color-danger-border: rgba(248, 113, 113, 0.4);
-  --color-warning: #FBBF24;
-  --color-warning-soft: rgba(251, 191, 36, 0.15);
+  --color-text-secondary: #B0BDD0;
+  --color-placeholder: #94A3B8;
+  --color-danger: #FCA5A5;
+  --color-danger-btn: #B91C1C;
+  --color-danger-soft: rgba(248, 113, 113, 0.18);
+  --color-danger-border: rgba(248, 113, 113, 0.45);
+  --color-warning: #FCD34D;
+  --color-warning-soft: rgba(251, 191, 36, 0.16);
   --color-success: #4ADE80;
-  --color-success-soft: rgba(74, 222, 128, 0.15);
+  --color-success-soft: rgba(74, 222, 128, 0.16);
+  --color-toast-success-bg: #15803D;
+  --color-toast-error-bg: #B91C1C;
+  --color-input-disabled-bg: #1E293B;
+  --color-input-disabled-text: #CBD5E1;
   --color-neutral-soft: #1E293B;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { COURSE_COLORS } from '../utils/constants.js';
+import { COURSE_COLORS, COURSE_COLOR_NAMES } from '../utils/constants.js';
 import { GRADE_OPTIONS } from '../utils/gpa.js';
 
 export function CourseForm({
@@ -80,7 +80,8 @@ export function CourseForm({
   }
 
   return (
-    <form className="form" onSubmit={handleSubmit} noValidate>
+    <form className="modal-form" onSubmit={handleSubmit} noValidate>
+      <div className="modal-body form">
       {serverError && (
         <div className="form-banner-error" role="alert">
           {serverError}
@@ -217,24 +218,29 @@ export function CourseForm({
           role="radiogroup"
           aria-label="Pilih warna mata kuliah"
         >
-          {COURSE_COLORS.map((hex) => (
-            <button
-              key={hex}
-              type="button"
-              role="radio"
-              aria-checked={warna === hex}
-              aria-label={`Warna ${hex}`}
-              className={`color-swatch${warna === hex ? ' selected' : ''}`}
-              style={{ backgroundColor: hex }}
-              onClick={() => setWarna(hex)}
-            >
-              {warna === hex ? '✓' : ''}
-            </button>
-          ))}
+          {COURSE_COLORS.map((hex) => {
+            const colorName = COURSE_COLOR_NAMES[hex] || hex;
+            return (
+              <button
+                key={hex}
+                type="button"
+                role="radio"
+                aria-checked={warna === hex}
+                aria-label={`Warna ${colorName}`}
+                title={colorName}
+                className={`color-swatch${warna === hex ? ' selected' : ''}`}
+                style={{ backgroundColor: hex }}
+                onClick={() => setWarna(hex)}
+              >
+                {warna === hex ? '✓' : ''}
+              </button>
+            );
+          })}
         </div>
       </div>
+      </div>
 
-      <div className="form-actions">
+      <div className="modal-footer">
         <button
           type="button"
           className="btn btn-secondary"

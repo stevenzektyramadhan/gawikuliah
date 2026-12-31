@@ -19,6 +19,17 @@ export const COURSE_COLORS = [
   '#7C3AED',
 ];
 
+export const COURSE_COLOR_NAMES = {
+  '#4F46E5': 'Indigo',
+  '#0891B2': 'Teal',
+  '#16A34A': 'Hijau',
+  '#CA8A04': 'Kuning',
+  '#EA580C': 'Oranye',
+  '#DC2626': 'Merah',
+  '#DB2777': 'Merah Muda',
+  '#7C3AED': 'Ungu',
+};
+
 export const PRIORITY_OPTIONS = [
   { value: 'rendah', label: 'Rendah' },
   { value: 'sedang', label: 'Sedang' },

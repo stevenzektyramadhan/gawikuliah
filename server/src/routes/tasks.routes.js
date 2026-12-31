@@ -9,6 +9,7 @@ import {
   updateSubtask,
   deleteSubtask,
   deleteTask,
+  restoreTask,
   sendTaskReminders,
 } from '../controllers/tasks.controller.js';
 import { auth } from '../middleware/auth.js';
@@ -40,5 +41,6 @@ router.patch(
 );
 router.delete('/:id/subtasks/:subtaskId', deleteSubtask);
 router.delete('/:id', deleteTask);
+router.post('/:id/restore', restoreTask);
 
 export default router;

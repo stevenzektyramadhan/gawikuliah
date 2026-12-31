@@ -120,7 +120,7 @@ export function ProfilePage() {
 
   async function handleToggleNotifications() {
     if (!notifSupported) {
-      showToast('Browser Anda tidak mendukung notifikasi.', 'error');
+      showToast('Browser kamu tidak mendukung notifikasi.', 'error');
       return;
     }
 
@@ -162,7 +162,9 @@ export function ProfilePage() {
     setDeletingAccount(true);
     try {
       await deleteAccountApi({ password: deletePassword });
-      showToast('Akun Anda berhasil dihapus.');
+      showToast('Akunmu berhasil dihapus.', 'success', {
+        persistOnNavigate: true,
+      });
       logout();
       navigate('/login', { replace: true });
     } catch (err) {
@@ -205,6 +207,7 @@ export function ProfilePage() {
                 value={user?.email || ''}
                 disabled
               />
+              <p className="field-hint">Email akun tidak dapat diubah.</p>
             </div>
 
             <div className="form-field">
@@ -247,7 +250,7 @@ export function ProfilePage() {
               <div>
                 <p className="preference-title">Mode Tampilan</p>
                 <p className="preference-desc">
-                  Saat ini menggunakan tema {isDark ? 'Gelap' : 'Terang'}.
+                  Saat ini menggunakan tema {isDark ? 'gelap' : 'terang'}.
                 </p>
               </div>
               <button
@@ -281,7 +284,7 @@ export function ProfilePage() {
                 <p className="preference-desc">
                   {notifSupported
                     ? 'Ingatkan tugas yang jatuh tempo dalam 24 jam.'
-                    : 'Browser Anda tidak mendukung Web Notifications.'}
+                    : 'Browser kamu tidak mendukung Web Notifications.'}
                 </p>
               </div>
               <div className="card-actions">
@@ -386,7 +389,7 @@ export function ProfilePage() {
             Hapus Akun
           </h2>
           <p className="page-subtitle" style={{ marginBottom: 'var(--space-3)' }}>
-            Menghapus akun akan menghapus seluruh mata kuliah, jadwal, dan tugas Anda secara permanen.
+            Menghapus akun akan menghapus seluruh mata kuliah, jadwal, dan tugasmu secara permanen.
           </p>
           <div className="form">
             <div className="form-field">
@@ -397,7 +400,7 @@ export function ProfilePage() {
                 id="delete-account-password"
                 value={deletePassword}
                 onChange={(e) => setDeletePassword(e.target.value)}
-                placeholder="Masukkan password Anda"
+                placeholder="Masukkan password kamu"
               />
             </div>
             <div className="form-actions">
@@ -417,7 +420,7 @@ export function ProfilePage() {
       <ConfirmDialog
         isOpen={confirmDeleteOpen}
         title="Hapus Akun Permanen"
-        message="Seluruh data mata kuliah, jadwal, dan tugas akan dihapus permanen. Lanjutkan?"
+        message="Seluruh data mata kuliah, jadwal, dan tugasmu akan dihapus permanen. Tindakan ini tidak bisa dibatalkan."
         confirmLabel="Ya, Hapus Akun"
         loading={deletingAccount}
         onConfirm={handleConfirmDeleteAccount}

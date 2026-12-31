@@ -1,6 +1,7 @@
 import { db } from '../db/client.js';
 import { env } from '../config/env.js';
 import { isBrevoConfigured, sendDeadlineReminderEmail } from './email.js';
+import { purgeExpiredSoftDeletedRecords } from './cleanup.js';
 
 function pad2(num) {
   return String(num).padStart(2, '0');
@@ -51,8 +52,9 @@ export async function runScheduledDeadlineReminders(nowDate = new Date()) {
     const tasksRes = await db.execute({
       sql: `SELECT t.id, t.judul, t.deadline, c.nama AS course_nama
             FROM tasks t
-            LEFT JOIN courses c ON c.id = t.course_id AND c.user_id = t.user_id
+            LEFT JOIN courses c ON c.id = t.course_id AND c.user_id = t.user_id AND c.deleted_at IS NULL
             WHERE t.user_id = ?
+              AND t.deleted_at IS NULL
               AND t.status != 'done'
               AND t.reminder_sent_at IS NULL
               AND t.deadline >= ?
@@ -100,6 +102,9 @@ export function startReminderScheduler(intervalMs = 60 * 60 * 1000) {
   const timer = setInterval(() => {
     runScheduledDeadlineReminders().catch((err) => {
       console.error('Error scheduler pengingat deadline:', err);
+    });
+    purgeExpiredSoftDeletedRecords().catch((err) => {
+      console.error('Error pembersihan data terhapus:', err);
     });
   }, intervalMs);
 

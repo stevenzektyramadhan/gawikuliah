@@ -37,6 +37,20 @@ export function getLocalNow(date = new Date()) {
   return `${year}-${month}-${day} ${hour}:${minute}`;
 }
 
+// Mengembalikan default deadline tugas baru: besok pukul 23:59 waktu lokal
+export function getDefaultTaskDeadline(nowDate = new Date()) {
+  const tomorrow = new Date(
+    nowDate.getFullYear(),
+    nowDate.getMonth(),
+    nowDate.getDate() + 1,
+    23,
+    59,
+    0,
+    0
+  );
+  return getLocalNow(tomorrow);
+}
+
 // Pemetaan hari: 1=Senin ... 7=Minggu sesuai DATABASE.md
 export function getTodayHari(date = new Date()) {
   const day = date.getDay();
@@ -65,9 +79,73 @@ export function parseLocalDateTime(dateTimeStr) {
   return new Date(year, month - 1, day, hour, minute, 0, 0);
 }
 
-// Format tanggal ke Bahasa Indonesia: "15 Des 2026, 23:59"
+// Parse fleksibel untuk Date, 'YYYY-MM-DD HH:MM', 'YYYY-MM-DD', timestamp SQLite UTC, atau ISO
+export function parseDateFlexible(input) {
+  if (!input) {
+    return null;
+  }
+  if (input instanceof Date) {
+    return Number.isNaN(input.getTime()) ? null : input;
+  }
+  if (typeof input !== 'string') {
+    return null;
+  }
+  const trimmed = input.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  // SQLite UTC timestamp: YYYY-MM-DD HH:MM:SS
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(trimmed)) {
+    const normalized = `${trimmed.slice(0, 19).replace(' ', 'T')}Z`;
+    const parsed = new Date(normalized);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+
+  // Date-only: YYYY-MM-DD
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const [year, month, day] = trimmed.split('-').map(Number);
+    return new Date(year, month - 1, day, 0, 0, 0, 0);
+  }
+
+  // Local datetime: YYYY-MM-DD HH:MM
+  const localParsed = parseLocalDateTime(trimmed);
+  if (localParsed) {
+    return localParsed;
+  }
+
+  // ISO strings with 'T'
+  const isoParsed = new Date(trimmed);
+  return Number.isNaN(isoParsed.getTime()) ? null : isoParsed;
+}
+
+// Format jam untuk tampilan Indonesia: "09:00" -> "09.00"
+export function formatTimeId(timeStr) {
+  if (!timeStr || typeof timeStr !== 'string') {
+    return timeStr || '-';
+  }
+  const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})/);
+  if (!match) {
+    return timeStr;
+  }
+  return `${pad2(Number(match[1]))}.${match[2]}`;
+}
+
+// Format tanggal ke Bahasa Indonesia: "2 Jan 2027"
+export function formatDateId(dateOrStr) {
+  const date = parseDateFlexible(dateOrStr);
+  if (!date) {
+    return dateOrStr || '-';
+  }
+  const day = date.getDate();
+  const monthName = MONTH_SHORT_ID[date.getMonth()];
+  const year = date.getFullYear();
+  return `${day} ${monthName} ${year}`;
+}
+
+// Format tanggal dan jam ke Bahasa Indonesia: "2 Jan 2027, 09.00"
 export function formatDateTimeId(dateTimeStr) {
-  const date = parseLocalDateTime(dateTimeStr);
+  const date = parseDateFlexible(dateTimeStr);
   if (!date) {
     return dateTimeStr || '-';
   }
@@ -76,7 +154,7 @@ export function formatDateTimeId(dateTimeStr) {
   const year = date.getFullYear();
   const hour = pad2(date.getHours());
   const minute = pad2(date.getMinutes());
-  return `${day} ${monthName} ${year}, ${hour}:${minute}`;
+  return `${day} ${monthName} ${year}, ${hour}.${minute}`;
 }
 
 export function toDateTimeLocalInput(dateTimeStr) {
@@ -91,14 +169,6 @@ export function fromDateTimeLocalInput(inputValue) {
     return '';
   }
   return inputValue.replace('T', ' ').slice(0, 16);
-}
-
-function isSameCalendarDay(a, b) {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
 }
 
 // Menghitung teks sisa waktu dan warna peringatan sesuai PRD F5
@@ -133,24 +203,37 @@ export function getDeadlineInfo(deadlineStr, status, nowDate = new Date()) {
   const tone = diffMs <= 48 * 3600000 ? 'soon' : 'normal';
   const totalMinutes = Math.ceil(diffMs / 60000);
   const totalHours = Math.floor(diffMs / 3600000);
-  const totalDays = Math.floor(totalHours / 24);
-  const timePart = `${pad2(target.getHours())}:${pad2(target.getMinutes())}`;
+  const timePart = `${pad2(target.getHours())}.${pad2(target.getMinutes())}`;
 
-  if (isSameCalendarDay(target, nowDate)) {
+  const startNow = new Date(
+    nowDate.getFullYear(),
+    nowDate.getMonth(),
+    nowDate.getDate()
+  );
+  const startTarget = new Date(
+    target.getFullYear(),
+    target.getMonth(),
+    target.getDate()
+  );
+  const dayDiff = Math.round(
+    (startTarget.getTime() - startNow.getTime()) / 86400000
+  );
+
+  if (dayDiff === 0) {
     if (totalHours === 0) {
       return { text: `${Math.max(1, totalMinutes)} menit lagi`, tone };
     }
     if (totalHours < 6) {
       return { text: `${totalHours} jam lagi`, tone };
     }
-    return { text: `Hari ini ${timePart}`, tone };
+    return { text: `Hari ini, ${timePart}`, tone };
   }
 
-  if (totalDays >= 1) {
-    return { text: `${totalDays} hari lagi`, tone };
+  if (dayDiff === 1) {
+    return { text: `Besok, ${timePart}`, tone };
   }
 
-  return { text: `${Math.max(1, totalHours)} jam lagi`, tone };
+  return { text: `${dayDiff} hari lagi`, tone };
 }
 
 export function formatTodayLongId(nowDate = new Date()) {

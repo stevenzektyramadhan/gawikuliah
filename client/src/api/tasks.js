@@ -60,6 +60,12 @@ export function deleteTaskApi(id) {
   });
 }
 
+export function restoreTaskApi(id) {
+  return apiFetch(`/api/tasks/${id}/restore`, {
+    method: 'POST',
+  });
+}
+
 export function sendTaskRemindersApi(now) {
   return apiFetch('/api/tasks/send-reminders', {
     method: 'POST',

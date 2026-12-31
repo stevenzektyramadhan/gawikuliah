@@ -6,12 +6,15 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useLocation } from 'react-router-dom';
 
 const ToastContext = createContext(null);
 
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
   const timersRef = useRef(new Map());
+  const location = useLocation();
+  const prevPathnameRef = useRef(location.pathname);
 
   const removeToast = useCallback((id) => {
     const timer = timersRef.current.get(id);
@@ -23,17 +26,43 @@ export function ToastProvider({ children }) {
   }, []);
 
   const showToast = useCallback(
-    (message, type = 'success') => {
+    (message, type = 'success', options = {}) => {
+      const { action = null, duration, persistOnNavigate = false } = options;
+      const timeoutMs = duration ?? (action ? 5000 : 4000);
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setToasts((prev) => [...prev, { id, message, type }]);
+      setToasts((prev) => [
+        ...prev,
+        { id, message, type, action, persistOnNavigate },
+      ]);
 
       const timer = setTimeout(() => {
         removeToast(id);
-      }, 3500);
+      }, timeoutMs);
       timersRef.current.set(id, timer);
     },
     [removeToast]
   );
+
+  useEffect(() => {
+    if (prevPathnameRef.current !== location.pathname) {
+      prevPathnameRef.current = location.pathname;
+      setToasts((prev) => {
+        const next = [];
+        for (const item of prev) {
+          if (item.persistOnNavigate) {
+            next.push({ ...item, persistOnNavigate: false });
+          } else {
+            const timer = timersRef.current.get(item.id);
+            if (timer) {
+              clearTimeout(timer);
+              timersRef.current.delete(item.id);
+            }
+          }
+        }
+        return next;
+      });
+    }
+  }, [location.pathname]);
 
   useEffect(() => {
     const timers = timersRef.current;
@@ -55,16 +84,29 @@ export function ToastProvider({ children }) {
               toast.type === 'error' ? 'toast-error' : 'toast-success'
             }`}
           >
-            <span>{toast.message}</span>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              style={{ color: '#ffffff', minHeight: '2rem', padding: '0 0.5rem' }}
-              onClick={() => removeToast(toast.id)}
-              aria-label="Tutup notifikasi"
-            >
-              ×
-            </button>
+            <span className="toast-message">{toast.message}</span>
+            <div className="toast-controls">
+              {toast.action && (
+                <button
+                  type="button"
+                  className="btn toast-action-btn"
+                  onClick={() => {
+                    removeToast(toast.id);
+                    toast.action.onClick?.();
+                  }}
+                >
+                  {toast.action.label}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-ghost toast-close-btn"
+                onClick={() => removeToast(toast.id)}
+                aria-label="Tutup notifikasi"
+              >
+                ×
+              </button>
+            </div>
           </div>
         ))}
       </div>

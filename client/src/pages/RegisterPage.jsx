@@ -75,7 +75,9 @@ export function RegisterPage() {
         email: trimmedEmail,
         password,
       });
-      showToast('Akun berhasil dibuat. Silakan masuk.');
+      showToast('Akun berhasil dibuat. Silakan masuk.', 'success', {
+        persistOnNavigate: true,
+      });
       navigate('/login', { replace: true });
     } catch (err) {
       const firstDetail = err?.details?.[0]?.message;
@@ -94,7 +96,7 @@ export function RegisterPage() {
         </div>
         <div className="auth-header">
           <h1>Daftar Akun</h1>
-          <p>Buat akun GawiKuliah baru untuk mulai mencatat kuliah Anda.</p>
+          <p>Buat akun GawiKuliah baru untuk mulai mencatat kuliahmu.</p>
         </div>
 
         <form className="form" onSubmit={handleSubmit} noValidate>

@@ -7,9 +7,11 @@ import {
   deleteStudyNoteApi,
   getPomodoroSessionsApi,
   getStudyNotesApi,
+  restoreStudyNoteApi,
   updateStudyNoteApi,
 } from '../api/study.js';
 import { useDebounce } from '../hooks/useDebounce.js';
+import { formatDateTimeId } from '../utils/date.js';
 import { useToast } from '../components/Toast.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import EmptyState from '../components/EmptyState.jsx';
@@ -72,6 +74,7 @@ export function StudyPage() {
   // Notes state
   const [notes, setNotes] = useState([]);
   const [notesLoading, setNotesLoading] = useState(true);
+  const [notesHasLoaded, setNotesHasLoaded] = useState(false);
   const [notesError, setNotesError] = useState('');
   const [noteCourseFilter, setNoteCourseFilter] = useState('');
   const [noteSearch, setNoteSearch] = useState('');
@@ -114,6 +117,7 @@ export function StudyPage() {
       if (debouncedSearch.trim()) params.q = debouncedSearch.trim();
       const res = await getStudyNotesApi(params);
       setNotes(res.notes || []);
+      setNotesHasLoaded(true);
     } catch (err) {
       setNotesError(err?.message || 'Gagal memuat catatan belajar.');
     } finally {
@@ -239,14 +243,33 @@ export function StudyPage() {
     }
   }
 
+  async function handleUndoDeleteNote(note) {
+    try {
+      await restoreStudyNoteApi(note.id);
+      await loadNotes();
+      showToast(`Catatan "${note.judul}" dikembalikan.`);
+    } catch (err) {
+      showToast(
+        err?.message || `Gagal mengembalikan catatan "${note.judul}".`,
+        'error'
+      );
+    }
+  }
+
   async function handleDeleteNote() {
     if (!deletingNote) return;
+    const target = deletingNote;
     setDeleting(true);
     try {
-      await deleteStudyNoteApi(deletingNote.id);
-      showToast('Catatan belajar dihapus.');
+      await deleteStudyNoteApi(target.id);
       setDeletingNote(null);
       await loadNotes();
+      showToast(`Catatan "${target.judul}" dihapus.`, 'success', {
+        action: {
+          label: 'Urungkan',
+          onClick: () => handleUndoDeleteNote(target),
+        },
+      });
     } catch (err) {
       showToast(err?.message || 'Gagal menghapus catatan.', 'error');
     } finally {
@@ -418,6 +441,7 @@ export function StudyPage() {
                     • {s.mode === 'focus' ? 'Fokus' : 'Istirahat'} {s.durasi_menit} mnt
                     {s.course_nama ? ` — ${s.course_nama}` : ''}
                     {s.task_judul ? ` (${s.task_judul})` : ''}
+                    {s.completed_at ? ` • ${formatDateTimeId(s.completed_at)}` : ''}
                   </li>
                 ))}
               </ul>
@@ -464,9 +488,11 @@ export function StudyPage() {
             </div>
           </div>
 
-          {notesLoading && <ListSkeleton count={2} />}
+          {notesLoading && !notesHasLoaded && (
+            <ListSkeleton count={2} label="Memuat catatan belajar..." />
+          )}
 
-          {!notesLoading && notesError && (
+          {!notesLoading && notesError && !notesHasLoaded && (
             <div className="state-box" role="alert">
               <p>{notesError}</p>
               <button
@@ -479,7 +505,7 @@ export function StudyPage() {
             </div>
           )}
 
-          {!notesLoading && !notesError && notes.length === 0 && (
+          {notesHasLoaded && notes.length === 0 && (
             <EmptyState
               title="Belum ada catatan belajar"
               description="Catat ringkasan materi kuliah atau poin penting persiapan ujian."
@@ -488,7 +514,7 @@ export function StudyPage() {
             />
           )}
 
-          {!notesLoading && !notesError && notes.length > 0 && (
+          {notesHasLoaded && notes.length > 0 && (
             <div className="simple-list">
               {notes.map((note) => (
                 <article key={note.id} className="simple-list-item">
@@ -511,6 +537,11 @@ export function StudyPage() {
                     )}
                   </div>
                   <p className="task-desc">{note.isi}</p>
+                  {(note.updated_at || note.created_at) && (
+                    <p className="attendance-note">
+                      Diperbarui: {formatDateTimeId(note.updated_at || note.created_at)}
+                    </p>
+                  )}
                   <div className="card-actions" style={{ justifyContent: 'flex-end' }}>
                     <button
                       type="button"
@@ -541,7 +572,8 @@ export function StudyPage() {
         title={editingNote ? 'Edit Catatan Belajar' : 'Tambah Catatan Belajar'}
         onClose={() => !savingNote && setNoteModalOpen(false)}
       >
-        <form className="form" onSubmit={handleSaveNote}>
+        <form className="modal-form" onSubmit={handleSaveNote}>
+          <div className="modal-body form">
           <div className="form-field">
             <label htmlFor="note-form-judul" className="form-label">
               Judul Catatan
@@ -592,8 +624,9 @@ export function StudyPage() {
               required
             />
           </div>
+          </div>
 
-          <div className="form-actions">
+          <div className="modal-footer">
             <button
               type="button"
               className="btn btn-secondary"
@@ -618,7 +651,7 @@ export function StudyPage() {
         title="Hapus Catatan Belajar"
         message={
           deletingNote
-            ? `Yakin ingin menghapus catatan "${deletingNote.judul}"?`
+            ? `Yakin ingin menghapus catatan "${deletingNote.judul}"? Kamu masih bisa menekan "Urungkan" sesaat setelah menghapus (dihapus permanen setelah 30 hari).`
             : ''
         }
         loading={deleting}

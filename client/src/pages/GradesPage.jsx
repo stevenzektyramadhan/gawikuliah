@@ -5,6 +5,7 @@ import {
   GRADE_OPTIONS,
   calculateGpaSummary,
   calculateTargetExamScore,
+  scoreToLetterGrade,
 } from '../utils/gpa.js';
 import { useToast } from '../components/Toast.jsx';
 import EmptyState from '../components/EmptyState.jsx';
@@ -12,9 +13,12 @@ import { DashboardSkeleton } from '../components/Skeleton.jsx';
 
 export function GradesPage() {
   const { showToast } = useToast();
-  const { data, loading, error, refetch } = useFetch(getCoursesApi, {
-    courses: [],
-  });
+  const { data, initialLoading, hasLoaded, error, refetch } = useFetch(
+    getCoursesApi,
+    {
+      courses: [],
+    }
+  );
   const [updatingId, setUpdatingId] = useState(null);
 
   // State kalkulator simulasi nilai mata kuliah
@@ -29,20 +33,30 @@ export function GradesPage() {
   const summary = useMemo(() => calculateGpaSummary(courses), [courses]);
 
   const simulation = useMemo(() => {
+    const hasTugasScore = tugasScore.trim() !== '';
+    const hasUtsScore = utsScore.trim() !== '';
+    const hasTarget = targetFinal.trim() !== '';
+
     const wTugas = Number(tugasWeight) || 0;
-    const sTugas = Number(tugasScore) || 0;
+    const sTugas = hasTugasScore ? Number(tugasScore) || 0 : 0;
     const wUts = Number(utsWeight) || 0;
-    const sUts = Number(utsScore) || 0;
+    const sUts = hasUtsScore ? Number(utsScore) || 0 : 0;
     const wUas = Number(uasWeight) || 0;
-    const target = Number(targetFinal) || 0;
+    const target = hasTarget ? Number(targetFinal) || 0 : 0;
 
     const totalWeight = wTugas + wUts + wUas;
     const currentWeighted = (wTugas * sTugas + wUts * sUts) / 100;
+    const hasAnyScore = hasTugasScore || hasUtsScore;
+    const isReady =
+      totalWeight === 100 && hasAnyScore && hasTarget && wUas > 0;
+    const targetLetter = hasTarget ? scoreToLetterGrade(target) : null;
     const result = calculateTargetExamScore(currentWeighted, wUas, target);
 
     return {
       totalWeight,
       currentWeighted: Number(currentWeighted.toFixed(1)),
+      isReady,
+      targetLetter,
       ...result,
     };
   }, [tugasWeight, tugasScore, utsWeight, utsScore, uasWeight, targetFinal]);
@@ -69,14 +83,16 @@ export function GradesPage() {
         <div>
           <h1 className="page-title">IPK & Nilai</h1>
           <p className="page-subtitle">
-            Pantau IPK kumulatif, IPS per semester, dan simulasi target nilai ujian.
+            Pantau IPK, IPS per semester, dan simulasi target nilai ujian.
           </p>
         </div>
       </header>
 
-      {loading && <DashboardSkeleton />}
+      {initialLoading && (
+        <DashboardSkeleton label="Memuat data IPK & nilai..." />
+      )}
 
-      {!loading && error && (
+      {!initialLoading && error && !hasLoaded && (
         <section className="state-box" role="alert">
           <p>{error}</p>
           <button type="button" className="btn btn-primary" onClick={refetch}>
@@ -85,11 +101,11 @@ export function GradesPage() {
         </section>
       )}
 
-      {!loading && !error && (
+      {hasLoaded && (
         <>
           <section className="stats-grid" aria-label="Ringkasan IPK">
             <div className="card stat-card">
-              <span className="stat-label">IPK Kumulatif</span>
+              <span className="stat-label">IPK</span>
               <span className="stat-value stat-value-success">
                 {summary.ipk !== null ? summary.ipk.toFixed(2) : '-'}
               </span>
@@ -129,7 +145,8 @@ export function GradesPage() {
                       <div className="section-header" style={{ marginBottom: 'var(--space-2)' }}>
                         <h3 className="preference-title">{sem.semester}</h3>
                         <span className="badge badge-primary">
-                          IPS: {sem.ips !== null ? sem.ips.toFixed(2) : '-'}
+                          IPS:{' '}
+                          {sem.ips !== null ? sem.ips.toFixed(2) : '-'}
                         </span>
                       </div>
 
@@ -144,11 +161,11 @@ export function GradesPage() {
                                   aria-hidden="true"
                                 />
                                 <strong>{course.nama}</strong>
+                                <span className="attendance-note">
+                                  {' '}• {course.sks} SKS
+                                  {course.is_archived ? ' • Diarsipkan' : ''}
+                                </span>
                               </div>
-                              <span className="attendance-note">
-                                {course.sks} SKS
-                                {course.is_archived ? ' • Diarsipkan' : ''}
-                              </span>
                             </div>
                             <div style={{ minWidth: '8rem' }}>
                               <label
@@ -286,22 +303,34 @@ export function GradesPage() {
                 </div>
 
                 <div className="attendance-box">
-                  <div className="attendance-header">
-                    <span>Total Bobot: {simulation.totalWeight}%</span>
-                    <span>Poin Terkumpul: {simulation.currentWeighted}</span>
-                  </div>
                   {simulation.totalWeight !== 100 && (
                     <p className="field-error">
-                      Pastikan total bobot Tugas + UTS + UAS berjumlah 100%.
+                      Total bobot saat ini {simulation.totalWeight}%, sesuaikan hingga tepat 100%.
                     </p>
                   )}
-                  <p style={{ margin: 0, fontWeight: 700 }}>
-                    {simulation.alreadyMet
-                      ? 'Target sudah tercapai bahkan sebelum UAS.'
-                      : simulation.possible
-                        ? `Nilai UAS minimal yang dibutuhkan: ${simulation.needed}`
-                        : `Butuh ${simulation.needed} di UAS (melebihi 100, target sulit tercapai).`}
-                  </p>
+                  {!simulation.isReady ? (
+                    <p style={{ margin: 0, color: 'var(--color-text-secondary)' }}>
+                      Lengkapi bobot dan nilai untuk melihat estimasi.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="attendance-header">
+                        <span>Poin Terkumpul: {simulation.currentWeighted}</span>
+                        {simulation.targetLetter && (
+                          <span className="badge badge-primary">
+                            Estimasi huruf target: {simulation.targetLetter}
+                          </span>
+                        )}
+                      </div>
+                      <p style={{ margin: 0, fontWeight: 700 }}>
+                        {simulation.alreadyMet
+                          ? 'Target sudah tercapai bahkan sebelum UAS.'
+                          : simulation.possible
+                            ? `Nilai UAS minimal yang dibutuhkan: ${simulation.needed}`
+                            : `Butuh ${simulation.needed} di UAS (melebihi 100, target sulit tercapai).`}
+                      </p>
+                    </>
+                  )}
                 </div>
               </div>
             </section>

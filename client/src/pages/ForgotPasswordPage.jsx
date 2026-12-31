@@ -47,7 +47,7 @@ export function ForgotPasswordPage() {
         </div>
         <div className="auth-header">
           <h1>Lupa Password</h1>
-          <p>Masukkan email terdaftar untuk membuat token reset password.</p>
+          <p>Kami akan mengirim tautan reset password ke emailmu.</p>
         </div>
 
         <form className="form" onSubmit={handleSubmit} noValidate>
@@ -61,10 +61,10 @@ export function ForgotPasswordPage() {
             <div className="form-banner-success" role="status">
               <p style={{ margin: 0 }}>
                 {result.email_fallback
-                  ? 'Pengiriman email Brevo gagal (periksa log server / Authorised IPs). Sebagai fallback mode lokal, gunakan tautan di bawah ini (berlaku 30 menit).'
+                  ? 'Pengiriman email sedang bermasalah di mode lokal. Gunakan tautan di bawah ini untuk melanjutkan (berlaku 30 menit).'
                   : result.dev_reset_token
-                    ? 'Token reset password dibuat (mode lokal tanpa Brevo, berlaku 30 menit).'
-                    : 'Jika email terdaftar, tautan reset password telah dikirim ke inbox atau folder spam Anda (berlaku 30 menit).'}
+                    ? 'Tautan reset password siap digunakan untuk mode lokal (berlaku 30 menit).'
+                    : 'Jika emailmu terdaftar, kami sudah mengirim tautan reset password ke inbox atau folder spam. Tautan berlaku selama 30 menit.'}
               </p>
               {result.dev_reset_token && (
                 <p style={{ margin: '0.5rem 0 0' }}>
@@ -104,7 +104,7 @@ export function ForgotPasswordPage() {
             className="btn btn-primary btn-full"
             disabled={Boolean(emailError) || submitting}
           >
-            {submitting ? 'Memproses...' : 'Buat Token Reset'}
+            {submitting ? 'Mengirim...' : 'Kirim Tautan Reset'}
           </button>
         </form>
 

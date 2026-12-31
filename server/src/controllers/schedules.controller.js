@@ -28,7 +28,7 @@ function formatSchedule(row) {
 
 async function assertCourseBelongsToUser(courseId, userId) {
   const result = await db.execute({
-    sql: 'SELECT id FROM courses WHERE id = ? AND user_id = ?',
+    sql: 'SELECT id FROM courses WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
     args: [courseId, userId],
   });
 
@@ -54,7 +54,7 @@ INNER JOIN courses c ON c.id = s.course_id`;
 
 async function fetchScheduleById(scheduleId, userId) {
   const result = await db.execute({
-    sql: `${SCHEDULE_SELECT} WHERE s.id = ? AND c.user_id = ?`,
+    sql: `${SCHEDULE_SELECT} WHERE s.id = ? AND c.user_id = ? AND s.deleted_at IS NULL AND c.deleted_at IS NULL`,
     args: [scheduleId, userId],
   });
 
@@ -72,7 +72,9 @@ async function findScheduleConflict(
              FROM schedules s
              INNER JOIN courses c ON c.id = s.course_id
              WHERE c.user_id = ?
+               AND c.deleted_at IS NULL
                AND c.is_archived = 0
+               AND s.deleted_at IS NULL
                AND s.hari = ?
                AND ? < s.jam_selesai
                AND ? > s.jam_mulai`;
@@ -93,7 +95,7 @@ export async function listSchedules(req, res, next) {
   try {
     const { hari, include_archived } = req.query;
 
-    let sql = `${SCHEDULE_SELECT} WHERE c.user_id = ?`;
+    let sql = `${SCHEDULE_SELECT} WHERE c.user_id = ? AND s.deleted_at IS NULL AND c.deleted_at IS NULL`;
     const args = [req.user.id];
 
     if (include_archived !== 'true') {
@@ -221,14 +223,77 @@ export async function deleteSchedule(req, res, next) {
     }
 
     await db.execute({
-      sql: 'DELETE FROM schedules WHERE id = ?',
+      sql: "UPDATE schedules SET deleted_at = datetime('now') WHERE id = ? AND deleted_at IS NULL",
       args: [scheduleId],
     });
 
     return ok(
       res,
-      { deleted: true },
+      { deleted: true, id: scheduleId },
       { message: 'Jadwal kuliah berhasil dihapus.' }
+    );
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function restoreSchedule(req, res, next) {
+  try {
+    const scheduleId = parsePositiveId(req.params.id);
+    const deletedRes = await db.execute({
+      sql: `SELECT s.id, s.course_id, s.hari, s.jam_mulai, s.jam_selesai,
+                   c.deleted_at AS course_deleted_at,
+                   c.is_archived AS course_archived
+            FROM schedules s
+            INNER JOIN courses c ON c.id = s.course_id
+            WHERE s.id = ? AND c.user_id = ? AND s.deleted_at IS NOT NULL`,
+      args: [scheduleId, req.user.id],
+    });
+
+    const row = deletedRes.rows[0];
+    if (!row) {
+      throw new HttpError(
+        404,
+        'NOT_FOUND',
+        'Jadwal kuliah yang dihapus tidak ditemukan.'
+      );
+    }
+
+    if (row.course_deleted_at !== null) {
+      throw new HttpError(
+        409,
+        'COURSE_DELETED',
+        'Mata kuliah terkait sudah dihapus. Kembalikan mata kuliah terlebih dahulu.'
+      );
+    }
+
+    if (!Number(row.course_archived ?? 0)) {
+      const conflict = await findScheduleConflict(
+        req.user.id,
+        Number(row.hari),
+        row.jam_mulai,
+        row.jam_selesai,
+        scheduleId
+      );
+      if (conflict) {
+        throw new HttpError(
+          409,
+          'SCHEDULE_CONFLICT',
+          `Tidak bisa mengembalikan jadwal karena bentrok dengan ${conflict.course_nama} (${conflict.jam_mulai}–${conflict.jam_selesai}).`
+        );
+      }
+    }
+
+    await db.execute({
+      sql: 'UPDATE schedules SET deleted_at = NULL WHERE id = ?',
+      args: [scheduleId],
+    });
+
+    const schedule = await fetchScheduleById(scheduleId, req.user.id);
+    return ok(
+      res,
+      { schedule },
+      { message: 'Jadwal kuliah berhasil dikembalikan.' }
     );
   } catch (err) {
     return next(err);

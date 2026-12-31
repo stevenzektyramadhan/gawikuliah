@@ -56,7 +56,40 @@ const COLUMN_MIGRATIONS = [
     column: 'reminder_sent_at',
     alterSql: 'ALTER TABLE tasks ADD COLUMN reminder_sent_at TEXT',
   },
+  {
+    table: 'courses',
+    column: 'deleted_at',
+    alterSql: 'ALTER TABLE courses ADD COLUMN deleted_at TEXT',
+  },
+  {
+    table: 'schedules',
+    column: 'deleted_at',
+    alterSql: 'ALTER TABLE schedules ADD COLUMN deleted_at TEXT',
+  },
+  {
+    table: 'tasks',
+    column: 'deleted_at',
+    alterSql: 'ALTER TABLE tasks ADD COLUMN deleted_at TEXT',
+  },
+  {
+    table: 'study_notes',
+    column: 'deleted_at',
+    alterSql: 'ALTER TABLE study_notes ADD COLUMN deleted_at TEXT',
+  },
 ];
+
+const INDEX_MIGRATIONS = [
+  'CREATE INDEX IF NOT EXISTS idx_courses_deleted ON courses(user_id, deleted_at)',
+  'CREATE INDEX IF NOT EXISTS idx_schedules_deleted ON schedules(course_id, deleted_at)',
+  'CREATE INDEX IF NOT EXISTS idx_tasks_deleted ON tasks(user_id, deleted_at)',
+  'CREATE INDEX IF NOT EXISTS idx_study_notes_deleted ON study_notes(user_id, deleted_at)',
+];
+
+async function ensureIndexes(targetDb) {
+  for (const sql of INDEX_MIGRATIONS) {
+    await targetDb.execute(sql);
+  }
+}
 
 async function ensureColumns(targetDb) {
   const columnsByTable = new Map();
@@ -78,17 +111,34 @@ async function ensureColumns(targetDb) {
   }
 }
 
+const migrationPromises = new WeakMap();
+
 export async function runMigration(targetDb = db) {
   const schemaPath = path.resolve(__dirname, './schema.sql');
   const sql = await readFile(schemaPath, 'utf8');
 
   await targetDb.executeMultiple(sql);
   await ensureColumns(targetDb);
+  await ensureIndexes(targetDb);
 
   const result = await targetDb.execute(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
   );
-  return result.rows.map((row) => row.name);
+  const tables = result.rows.map((row) => row.name);
+  migrationPromises.set(targetDb, Promise.resolve(tables));
+  return tables;
+}
+
+// Menjalankan migrasi idempoten sekali per koneksi/cold-start agar kolom baru selalu tersedia
+export function ensureMigrated(targetDb = db) {
+  if (!migrationPromises.has(targetDb)) {
+    const promise = runMigration(targetDb).catch((err) => {
+      migrationPromises.delete(targetDb);
+      throw err;
+    });
+    migrationPromises.set(targetDb, promise);
+  }
+  return migrationPromises.get(targetDb);
 }
 
 const isCliEntry =

@@ -6,33 +6,41 @@ export function ConfirmDialog({
   message,
   confirmLabel = 'Hapus',
   cancelLabel = 'Batal',
+  loadingLabel = 'Menghapus...',
   loading = false,
   onConfirm,
   onCancel,
 }) {
   return (
-    <Modal isOpen={isOpen} title={title} onClose={onCancel}>
-      <p style={{ marginBottom: '1.25rem', color: 'var(--color-text-secondary)' }}>
+    <Modal
+      isOpen={isOpen}
+      title={title}
+      onClose={onCancel}
+      footer={
+        <>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            data-autofocus="true"
+            onClick={onCancel}
+            disabled={loading}
+          >
+            {cancelLabel}
+          </button>
+          <button
+            type="button"
+            className="btn btn-danger"
+            onClick={onConfirm}
+            disabled={loading}
+          >
+            {loading ? loadingLabel : confirmLabel}
+          </button>
+        </>
+      }
+    >
+      <p style={{ margin: 0, color: 'var(--color-text-secondary)' }}>
         {message}
       </p>
-      <div className="form-actions">
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={onCancel}
-          disabled={loading}
-        >
-          {cancelLabel}
-        </button>
-        <button
-          type="button"
-          className="btn btn-danger"
-          onClick={onConfirm}
-          disabled={loading}
-        >
-          {loading ? 'Menghapus...' : confirmLabel}
-        </button>
-      </div>
     </Modal>
   );
 }

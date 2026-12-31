@@ -84,6 +84,20 @@ export function calculateGpaSummary(courses) {
   };
 }
 
+export function scoreToLetterGrade(score) {
+  const num = Number(score);
+  if (!Number.isFinite(num)) return null;
+  if (num >= 85) return 'A';
+  if (num >= 80) return 'A-';
+  if (num >= 75) return 'B+';
+  if (num >= 70) return 'B';
+  if (num >= 65) return 'B-';
+  if (num >= 60) return 'C+';
+  if (num >= 55) return 'C';
+  if (num >= 40) return 'D';
+  return 'E';
+}
+
 export function calculateTargetExamScore(
   currentWeightedScore,
   remainingWeightPercent,

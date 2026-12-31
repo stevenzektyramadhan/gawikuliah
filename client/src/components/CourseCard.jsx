@@ -126,7 +126,7 @@ export function CourseCard({
             title={course.is_archived ? 'Aktifkan kembali' : 'Arsipkan'}
           >
             <ArchiveIcon size={16} />
-            <span>{course.is_archived ? 'Aktifkan' : 'Arsip'}</span>
+            <span>{course.is_archived ? 'Aktifkan' : 'Arsipkan'}</span>
           </button>
           <button
             type="button"

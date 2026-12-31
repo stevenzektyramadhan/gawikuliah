@@ -23,6 +23,9 @@ const { env } = await import('../src/config/env.js');
 const { sendPasswordResetEmail, sendDeadlineReminderEmail } = await import(
   '../src/utils/email.js'
 );
+const { purgeExpiredSoftDeletedRecords } = await import(
+  '../src/utils/cleanup.js'
+);
 const { default: app } = await import('../src/app.js');
 const { authRateLimiter } = await import('../src/routes/auth.routes.js');
 
@@ -584,4 +587,360 @@ test('Course grades, Study Notes & Pomodoro, Task pagination, and Email reminder
     env.brevoApiKey = prevKey;
     env.brevoSenderEmail = prevSender;
   }
+});
+
+test('Password reset hardening: expired token rejected and production fails closed without Brevo', async () => {
+  authRateLimiter.reset();
+
+  // Expired reset token returns 400 INVALID_RESET_TOKEN
+  const forgotRes = await request('/api/auth/forgot-password', {
+    method: 'POST',
+    body: { email: 'dewi@example.com' },
+  });
+  assert.equal(forgotRes.status, 200);
+  const expiredToken = forgotRes.payload.data.dev_reset_token;
+  assert.ok(expiredToken);
+
+  await db.execute({
+    sql: "UPDATE password_resets SET expires_at = datetime('now', '-1 minute')",
+    args: [],
+  });
+
+  const expiredRes = await request('/api/auth/reset-password', {
+    method: 'POST',
+    body: { token: expiredToken, password: 'newpassword999' },
+  });
+  assert.equal(expiredRes.status, 400);
+  assert.equal(expiredRes.payload.error.code, 'INVALID_RESET_TOKEN');
+
+  // Production without Brevo returns 503 instead of silently claiming success
+  const prevNodeEnv = env.nodeEnv;
+  const prevKey = env.brevoApiKey;
+  const prevSender = env.brevoSenderEmail;
+  env.nodeEnv = 'production';
+  env.brevoApiKey = '';
+  env.brevoSenderEmail = '';
+  try {
+    const prodRes = await request('/api/auth/forgot-password', {
+      method: 'POST',
+      body: { email: 'dewi@example.com' },
+    });
+    assert.equal(prodRes.status, 503);
+    assert.equal(prodRes.payload.error.code, 'EMAIL_SERVICE_UNAVAILABLE');
+  } finally {
+    env.nodeEnv = prevNodeEnv;
+    env.brevoApiKey = prevKey;
+    env.brevoSenderEmail = prevSender;
+  }
+});
+
+test('Soft-delete, query isolation, restore, conflict checks, cross-user isolation, and 30-day purge', async () => {
+  authRateLimiter.reset();
+
+  await request('/api/auth/register', {
+    method: 'POST',
+    body: { nama: 'Lina', email: 'lina@example.com', password: 'password123' },
+  });
+  await request('/api/auth/register', {
+    method: 'POST',
+    body: { nama: 'Tono', email: 'tono@example.com', password: 'password123' },
+  });
+
+  const linaLogin = await request('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'lina@example.com', password: 'password123' },
+  });
+  const tonoLogin = await request('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'tono@example.com', password: 'password123' },
+  });
+
+  const linaToken = linaLogin.payload.data.token;
+  const tonoToken = tonoLogin.payload.data.token;
+
+  const courseA = (
+    await request('/api/courses', {
+      method: 'POST',
+      token: linaToken,
+      body: { nama: 'Jaringan Komputer', sks: 3, warna: '#0891B2' },
+    })
+  ).payload.data.course;
+
+  const courseB = (
+    await request('/api/courses', {
+      method: 'POST',
+      token: linaToken,
+      body: { nama: 'Sistem Operasi', sks: 3, warna: '#4F46E5' },
+    })
+  ).payload.data.course;
+
+  const sched = (
+    await request('/api/schedules', {
+      method: 'POST',
+      token: linaToken,
+      body: {
+        course_id: courseA.id,
+        hari: 3,
+        jam_mulai: '08:00',
+        jam_selesai: '10:00',
+        ruangan: 'R101',
+      },
+    })
+  ).payload.data.schedule;
+
+  const task = (
+    await request('/api/tasks', {
+      method: 'POST',
+      token: linaToken,
+      body: {
+        judul: 'Laporan Subnetting',
+        course_id: courseA.id,
+        deadline: '2026-12-16 12:00',
+        prioritas: 'tinggi',
+        subtasks: ['Hitung CIDR', 'Tulis kesimpulan'],
+      },
+    })
+  ).payload.data.task;
+
+  const note = (
+    await request('/api/study/notes', {
+      method: 'POST',
+      token: linaToken,
+      body: {
+        course_id: courseA.id,
+        judul: 'Catatan TCP/IP',
+        isi: 'Three-way handshake: SYN, SYN-ACK, ACK.',
+      },
+    })
+  ).payload.data.note;
+
+  // 1) Soft-delete task -> hidden everywhere, restore brings back task + subtasks
+  const delTask = await request(`/api/tasks/${task.id}`, {
+    method: 'DELETE',
+    token: linaToken,
+  });
+  assert.equal(delTask.status, 200);
+  assert.equal(
+    (await request(`/api/tasks/${task.id}`, { token: linaToken })).status,
+    404
+  );
+  assert.equal(
+    (await request('/api/tasks', { token: linaToken })).payload.data.tasks
+      .length,
+    0
+  );
+  assert.equal(
+    (
+      await request('/api/dashboard/summary?now=2026-12-16%2009:00', {
+        token: linaToken,
+      })
+    ).payload.data.total_tugas,
+    0
+  );
+  assert.equal(
+    (
+      await request('/api/tasks/send-reminders', {
+        method: 'POST',
+        token: linaToken,
+        body: { now: '2026-12-16 09:00' },
+      })
+    ).payload.data.count,
+    0
+  );
+
+  // Isolasi: Tono tidak bisa restore tugas Lina
+  assert.equal(
+    (
+      await request(`/api/tasks/${task.id}/restore`, {
+        method: 'POST',
+        token: tonoToken,
+      })
+    ).status,
+    404
+  );
+
+  const restoredTask = await request(`/api/tasks/${task.id}/restore`, {
+    method: 'POST',
+    token: linaToken,
+  });
+  assert.equal(restoredTask.status, 200);
+  assert.equal(restoredTask.payload.data.task.subtasks.length, 2);
+
+  // 2) Soft-delete note -> hidden -> restore
+  assert.equal(
+    (
+      await request(`/api/study/notes/${note.id}`, {
+        method: 'DELETE',
+        token: linaToken,
+      })
+    ).status,
+    200
+  );
+  assert.equal(
+    (await request('/api/study/notes', { token: linaToken })).payload.data.notes
+      .length,
+    0
+  );
+  assert.equal(
+    (
+      await request(`/api/study/notes/${note.id}/restore`, {
+        method: 'POST',
+        token: tonoToken,
+      })
+    ).status,
+    404
+  );
+  assert.equal(
+    (
+      await request(`/api/study/notes/${note.id}/restore`, {
+        method: 'POST',
+        token: linaToken,
+      })
+    ).status,
+    200
+  );
+
+  // 3) Soft-delete schedule -> slot free -> conflict returns 409 on restore
+  assert.equal(
+    (
+      await request(`/api/schedules/${sched.id}`, {
+        method: 'DELETE',
+        token: linaToken,
+      })
+    ).status,
+    200
+  );
+  assert.equal(
+    (await request('/api/schedules', { token: linaToken })).payload.data
+      .schedules.length,
+    0
+  );
+  const replacementSched = (
+    await request('/api/schedules', {
+      method: 'POST',
+      token: linaToken,
+      body: {
+        course_id: courseB.id,
+        hari: 3,
+        jam_mulai: '08:00',
+        jam_selesai: '10:00',
+        ruangan: 'R202',
+      },
+    })
+  ).payload.data.schedule;
+  assert.ok(replacementSched.id);
+
+  assert.equal(
+    (
+      await request(`/api/schedules/${sched.id}/restore`, {
+        method: 'POST',
+        token: tonoToken,
+      })
+    ).status,
+    404
+  );
+
+  const conflictRestore = await request(`/api/schedules/${sched.id}/restore`, {
+    method: 'POST',
+    token: linaToken,
+  });
+  assert.equal(conflictRestore.status, 409);
+  assert.equal(conflictRestore.payload.error.code, 'SCHEDULE_CONFLICT');
+
+  // Remove replacement, restore succeeds
+  await request(`/api/schedules/${replacementSched.id}`, {
+    method: 'DELETE',
+    token: linaToken,
+  });
+  assert.equal(
+    (
+      await request(`/api/schedules/${sched.id}/restore`, {
+        method: 'POST',
+        token: linaToken,
+      })
+    ).status,
+    200
+  );
+
+  // 4) Soft-delete course -> hides schedules, detaches task display -> restore re-links both
+  assert.equal(
+    (
+      await request(`/api/courses/${courseA.id}`, {
+        method: 'DELETE',
+        token: linaToken,
+      })
+    ).status,
+    200
+  );
+  assert.equal(
+    (await request('/api/schedules', { token: linaToken })).payload.data
+      .schedules.length,
+    0
+  );
+  const taskWhileCourseDeleted = (
+    await request(`/api/tasks/${task.id}`, { token: linaToken })
+  ).payload.data.task;
+  assert.equal(taskWhileCourseDeleted.course_id, null);
+  assert.equal(taskWhileCourseDeleted.course_nama, null);
+
+  assert.equal(
+    (
+      await request(`/api/courses/${courseA.id}/restore`, {
+        method: 'POST',
+        token: tonoToken,
+      })
+    ).status,
+    404
+  );
+  const restoredCourse = await request(`/api/courses/${courseA.id}/restore`, {
+    method: 'POST',
+    token: linaToken,
+  });
+  assert.equal(restoredCourse.status, 200);
+  assert.equal(restoredCourse.payload.data.restored_schedules, 1);
+
+  const taskAfterCourseRestored = (
+    await request(`/api/tasks/${task.id}`, { token: linaToken })
+  ).payload.data.task;
+  assert.equal(taskAfterCourseRestored.course_id, courseA.id);
+  assert.equal(taskAfterCourseRestored.course_nama, 'Jaringan Komputer');
+
+  // 5) Permanent cleanup removes records older than 30 days, preserves recent soft-deletes
+  await request(`/api/tasks/${task.id}`, {
+    method: 'DELETE',
+    token: linaToken,
+  });
+  await request(`/api/study/notes/${note.id}`, {
+    method: 'DELETE',
+    token: linaToken,
+  });
+
+  await db.execute({
+    sql: "UPDATE tasks SET deleted_at = datetime('now', '-31 days') WHERE id = ?",
+    args: [task.id],
+  });
+
+  const purgeRes = await purgeExpiredSoftDeletedRecords(30);
+  assert.equal(purgeRes.purged_tasks, 1);
+  assert.equal(purgeRes.purged_notes, 0);
+
+  // Old task permanently gone (restore returns 404), recent note still restorable
+  assert.equal(
+    (
+      await request(`/api/tasks/${task.id}/restore`, {
+        method: 'POST',
+        token: linaToken,
+      })
+    ).status,
+    404
+  );
+  assert.equal(
+    (
+      await request(`/api/study/notes/${note.id}/restore`, {
+        method: 'POST',
+        token: linaToken,
+      })
+    ).status,
+    200
+  );
 });

@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext.jsx';
 import Layout from './components/Layout.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
@@ -30,9 +31,36 @@ function RootRedirect() {
   return <Navigate to={isAuthenticated ? '/dashboard' : '/login'} replace />;
 }
 
+const ROUTE_TITLES = {
+  '/dashboard': 'Dashboard • GawiKuliah',
+  '/courses': 'Mata Kuliah • GawiKuliah',
+  '/schedule': 'Jadwal • GawiKuliah',
+  '/tasks': 'Tugas • GawiKuliah',
+  '/grades': 'IPK & Nilai • GawiKuliah',
+  '/study': 'Fokus & Catatan • GawiKuliah',
+  '/profile': 'Profil & Pengaturan • GawiKuliah',
+  '/login': 'Masuk • GawiKuliah',
+  '/register': 'Daftar • GawiKuliah',
+  '/forgot-password': 'Lupa Password • GawiKuliah',
+  '/reset-password': 'Atur Ulang Password • GawiKuliah',
+};
+
+function RouteTitleSync() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    document.title =
+      ROUTE_TITLES[pathname] || 'Halaman Tidak Ditemukan • GawiKuliah';
+  }, [pathname]);
+
+  return null;
+}
+
 export function App() {
   return (
-    <Routes>
+    <>
+      <RouteTitleSync />
+      <Routes>
       <Route path="/" element={<RootRedirect />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
@@ -52,7 +80,8 @@ export function App() {
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+      </Routes>
+    </>
   );
 }
 

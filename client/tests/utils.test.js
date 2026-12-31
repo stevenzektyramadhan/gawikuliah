@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  formatDateId,
   formatDateTimeId,
+  formatTimeId,
   formatTodayLongId,
   getDeadlineInfo,
+  getDefaultTaskDeadline,
   getLocalNow,
   getScheduleTimeStatus,
   getTodayHari,
@@ -17,13 +20,18 @@ import {
 import {
   calculateGpaSummary,
   calculateTargetExamScore,
+  scoreToLetterGrade,
 } from '../src/utils/gpa.js';
 
 test('date helpers format Indonesian timestamps and deadline tones accurately', () => {
   const now = new Date(2026, 11, 16, 10, 0, 0); // 16 Des 2026 10:00
   assert.equal(getLocalNow(now), '2026-12-16 10:00');
+  assert.equal(getDefaultTaskDeadline(now), '2026-12-17 23:59');
   assert.equal(getTodayHari(now), 3); // Rabu
-  assert.equal(formatDateTimeId('2026-12-16 23:59'), '16 Des 2026, 23:59');
+  assert.equal(formatTimeId('09:00'), '09.00');
+  assert.equal(formatDateId('2027-01-02'), '2 Jan 2027');
+  assert.equal(formatDateTimeId('2026-12-16 23:59'), '16 Des 2026, 23.59');
+  assert.equal(formatDateTimeId('2027-01-02 09:00'), '2 Jan 2027, 09.00');
 
   const done = getDeadlineInfo('2026-12-10 10:00', 'done', now);
   assert.deepEqual(done, { text: 'Selesai', tone: 'done' });
@@ -32,7 +40,13 @@ test('date helpers format Indonesian timestamps and deadline tones accurately', 
   assert.deepEqual(overdue, { text: 'Terlambat 2 hari', tone: 'overdue' });
 
   const soon = getDeadlineInfo('2026-12-16 20:00', 'doing', now);
-  assert.deepEqual(soon, { text: 'Hari ini 20:00', tone: 'soon' });
+  assert.deepEqual(soon, { text: 'Hari ini, 20.00', tone: 'soon' });
+
+  const tomorrow = getDeadlineInfo('2026-12-17 09:00', 'todo', now);
+  assert.deepEqual(tomorrow, { text: 'Besok, 09.00', tone: 'soon' });
+
+  const twoDays = getDeadlineInfo('2026-12-18 09:00', 'todo', now); // 47 jam lagi
+  assert.deepEqual(twoDays, { text: '2 hari lagi', tone: 'soon' });
 });
 
 test('buildSchedulesIcs generates valid RFC 5545 recurring events', () => {
@@ -89,6 +103,12 @@ test('gpa helpers compute weighted IPS/IPK and UAS target score accurately', () 
   const exam = calculateTargetExamScore(50, 40, 82);
   assert.equal(exam.needed, 80);
   assert.equal(exam.possible, true);
+
+  assert.equal(scoreToLetterGrade(85), 'A');
+  assert.equal(scoreToLetterGrade(80), 'A-');
+  assert.equal(scoreToLetterGrade(70), 'B');
+  assert.equal(scoreToLetterGrade(40), 'D');
+  assert.equal(scoreToLetterGrade(30), 'E');
 });
 
 test('schedule time status detects live, upcoming, and done classes', () => {

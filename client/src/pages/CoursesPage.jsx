@@ -4,6 +4,7 @@ import {
   createCourseApi,
   deleteCourseApi,
   getCoursesApi,
+  restoreCourseApi,
   updateCourseApi,
   updateCourseAttendanceApi,
 } from '../api/courses.js';
@@ -19,9 +20,12 @@ import { CardGridSkeleton } from '../components/Skeleton.jsx';
 
 export function CoursesPage() {
   const { showToast } = useToast();
-  const { data, loading, error, refetch } = useFetch(getCoursesApi, {
-    courses: [],
-  });
+  const { data, initialLoading, hasLoaded, error, refetch } = useFetch(
+    getCoursesApi,
+    {
+      courses: [],
+    }
+  );
 
   const [semesterFilter, setSemesterFilter] = useState('');
   const [showArchived, setShowArchived] = useState(false);
@@ -32,6 +36,8 @@ export function CoursesPage() {
   const [formError, setFormError] = useState('');
 
   const [updatingId, setUpdatingId] = useState(null);
+  const [resettingCourse, setResettingCourse] = useState(null);
+  const [resettingAttendance, setResettingAttendance] = useState(false);
   const [deletingCourse, setDeletingCourse] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -100,16 +106,40 @@ export function CoursesPage() {
     }
   }
 
-  async function handleToggleArchive(course) {
+  async function handleUndoArchive(course) {
     setUpdatingId(course.id);
     try {
-      await archiveCourseApi(course.id, !course.is_archived);
+      await archiveCourseApi(course.id, false);
+      await refetch();
+      showToast(`"${course.nama}" diaktifkan kembali.`);
+    } catch (err) {
       showToast(
-        !course.is_archived
-          ? 'Mata kuliah diarsipkan.'
-          : 'Mata kuliah diaktifkan kembali.'
+        err?.message ||
+          `Gagal mengembalikan "${course.nama}". Kamu bisa mengaktifkannya kembali dari filter arsip.`,
+        'error'
       );
       await refetch();
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
+  async function handleToggleArchive(course) {
+    setUpdatingId(course.id);
+    const shouldArchive = !course.is_archived;
+    try {
+      await archiveCourseApi(course.id, shouldArchive);
+      await refetch();
+      if (shouldArchive) {
+        showToast('Mata kuliah diarsipkan.', 'success', {
+          action: {
+            label: 'Urungkan',
+            onClick: () => handleUndoArchive(course),
+          },
+        });
+      } else {
+        showToast(`"${course.nama}" diaktifkan kembali.`);
+      }
     } catch (err) {
       showToast(err?.message || 'Gagal memperbarui status arsip.', 'error');
     } finally {
@@ -118,6 +148,10 @@ export function CoursesPage() {
   }
 
   async function handleAttendance(course, action) {
+    if (action === 'reset') {
+      setResettingCourse(course);
+      return;
+    }
     setUpdatingId(course.id);
     try {
       await updateCourseAttendanceApi(course.id, action);
@@ -130,16 +164,62 @@ export function CoursesPage() {
     }
   }
 
+  async function handleConfirmResetAttendance() {
+    if (!resettingCourse) {
+      return;
+    }
+    const targetCourse = resettingCourse;
+    setResettingAttendance(true);
+    try {
+      await updateCourseAttendanceApi(targetCourse.id, 'reset');
+      setResettingCourse(null);
+      await refetch();
+      showToast(`Kehadiran "${targetCourse.nama}" berhasil direset ke 0.`);
+    } catch (err) {
+      showToast(err?.message || 'Gagal mereset kehadiran.', 'error');
+    } finally {
+      setResettingAttendance(false);
+    }
+  }
+
+  async function handleUndoDeleteCourse(course) {
+    setUpdatingId(course.id);
+    try {
+      const res = await restoreCourseApi(course.id);
+      await refetch();
+      if (res?.skipped_schedules > 0) {
+        showToast(
+          `Mata kuliah "${course.nama}" dikembalikan (${res.skipped_schedules} jadwal dilewati karena bentrok).`
+        );
+      } else {
+        showToast(`Mata kuliah "${course.nama}" dikembalikan.`);
+      }
+    } catch (err) {
+      showToast(
+        err?.message || `Gagal mengembalikan "${course.nama}".`,
+        'error'
+      );
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
   async function handleConfirmDelete() {
     if (!deletingCourse) {
       return;
     }
+    const target = deletingCourse;
     setDeleting(true);
     try {
-      await deleteCourseApi(deletingCourse.id);
-      showToast('Mata kuliah berhasil dihapus.');
+      await deleteCourseApi(target.id);
       setDeletingCourse(null);
       await refetch();
+      showToast(`Mata kuliah "${target.nama}" dihapus.`, 'success', {
+        action: {
+          label: 'Urungkan',
+          onClick: () => handleUndoDeleteCourse(target),
+        },
+      });
     } catch (err) {
       showToast(err?.message || 'Gagal menghapus mata kuliah.', 'error');
     } finally {
@@ -153,7 +233,10 @@ export function CoursesPage() {
         <div>
           <h1 className="page-title">Mata Kuliah</h1>
           <p className="page-subtitle">
-            Kelola mata kuliah, semester, absensi, dan beban SKS ({activeStats.count} aktif • {activeStats.totalSks} SKS).
+            Kelola mata kuliah, semester, absensi, dan beban SKS
+            {hasLoaded
+              ? ` (${activeStats.count} aktif • ${activeStats.totalSks} SKS).`
+              : '.'}
           </p>
         </div>
         <button type="button" className="btn btn-primary" onClick={openAddModal}>
@@ -162,7 +245,7 @@ export function CoursesPage() {
         </button>
       </header>
 
-      {!loading && !error && allCourses.length > 0 && (
+      {hasLoaded && allCourses.length > 0 && (
         <section className="card toolbar-card" aria-label="Filter mata kuliah">
           <div className="toolbar-inline" style={{ justifyContent: 'space-between' }}>
             <div className="toolbar-inline">
@@ -213,9 +296,11 @@ export function CoursesPage() {
         </section>
       )}
 
-      {loading && <CardGridSkeleton count={3} />}
+      {initialLoading && (
+        <CardGridSkeleton count={3} label="Memuat daftar mata kuliah..." />
+      )}
 
-      {!loading && error && (
+      {!initialLoading && error && !hasLoaded && (
         <section className="state-box" role="alert">
           <p>{error}</p>
           <button type="button" className="btn btn-primary" onClick={refetch}>
@@ -224,7 +309,7 @@ export function CoursesPage() {
         </section>
       )}
 
-      {!loading && !error && allCourses.length === 0 && (
+      {hasLoaded && allCourses.length === 0 && (
         <EmptyState
           title="Belum ada mata kuliah"
           description="Tambahkan mata kuliah semester ini untuk mengelompokkan jadwal dan tugas."
@@ -233,22 +318,19 @@ export function CoursesPage() {
         />
       )}
 
-      {!loading &&
-        !error &&
-        allCourses.length > 0 &&
-        filteredCourses.length === 0 && (
-          <EmptyState
-            title="Tidak ada mata kuliah yang cocok"
-            description="Coba ubah filter semester atau aktifkan tampilan mata kuliah diarsipkan."
-            actionLabel="Reset filter"
-            onAction={() => {
-              setSemesterFilter('');
-              setShowArchived(true);
-            }}
-          />
-        )}
+      {hasLoaded && allCourses.length > 0 && filteredCourses.length === 0 && (
+        <EmptyState
+          title="Tidak ada mata kuliah yang cocok"
+          description="Coba ubah filter semester atau aktifkan tampilan mata kuliah diarsipkan."
+          actionLabel="Reset Filter"
+          onAction={() => {
+            setSemesterFilter('');
+            setShowArchived(true);
+          }}
+        />
+      )}
 
-      {!loading && !error && filteredCourses.length > 0 && (
+      {hasLoaded && filteredCourses.length > 0 && (
         <section className="grid-cards" aria-label="Daftar mata kuliah">
           {filteredCourses.map((course) => (
             <CourseCard
@@ -280,11 +362,26 @@ export function CoursesPage() {
       </Modal>
 
       <ConfirmDialog
+        isOpen={Boolean(resettingCourse)}
+        title="Reset Kehadiran"
+        message={
+          resettingCourse
+            ? `Yakin ingin mereset kehadiran "${resettingCourse.nama}"? Semua hitungan hadir dan absen akan kembali ke 0.`
+            : ''
+        }
+        confirmLabel="Reset"
+        loadingLabel="Mereset..."
+        loading={resettingAttendance}
+        onConfirm={handleConfirmResetAttendance}
+        onCancel={() => !resettingAttendance && setResettingCourse(null)}
+      />
+
+      <ConfirmDialog
         isOpen={Boolean(deletingCourse)}
         title="Hapus Mata Kuliah"
         message={
           deletingCourse
-            ? `Yakin ingin menghapus "${deletingCourse.nama}"? Jadwal terkait akan ikut dihapus dan tugasnya menjadi "Tanpa mata kuliah".`
+            ? `Yakin ingin menghapus "${deletingCourse.nama}"? Jadwal terkait ikut disembunyikan dan tugasnya sementara menjadi "Tanpa mata kuliah". Kamu masih bisa menekan "Urungkan" sesaat setelah menghapus (dihapus permanen setelah 30 hari).`
             : ''
         }
         loading={deleting}

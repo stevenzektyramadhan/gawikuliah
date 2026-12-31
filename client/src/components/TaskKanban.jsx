@@ -18,6 +18,7 @@ export function TaskKanban({
 }) {
   const [draggingTaskId, setDraggingTaskId] = useState(null);
   const [dragOverStatus, setDragOverStatus] = useState('');
+  const [activeMobileStatus, setActiveMobileStatus] = useState('todo');
 
   const grouped = new Map(STATUS_OPTIONS.map((opt) => [opt.value, []]));
   tasks.forEach((task) => {
@@ -42,15 +43,40 @@ export function TaskKanban({
   }
 
   return (
-    <section className="kanban-grid" aria-label="Papan Kanban tugas">
+    <section aria-label="Papan Kanban tugas">
+      <div
+        className="kanban-mobile-tabs"
+        role="tablist"
+        aria-label="Filter kolom Kanban"
+      >
+        {STATUS_OPTIONS.map((col) => {
+          const count = (grouped.get(col.value) || []).length;
+          const isActive = activeMobileStatus === col.value;
+          return (
+            <button
+              key={col.value}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              className={`day-tab${isActive ? ' active' : ''}`}
+              onClick={() => setActiveMobileStatus(col.value)}
+            >
+              {col.label} ({count})
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="kanban-grid">
       {STATUS_OPTIONS.map((col) => {
         const colTasks = grouped.get(col.value) || [];
         const isOver = dragOverStatus === col.value;
+        const isMobileActive = activeMobileStatus === col.value;
 
         return (
           <div
             key={col.value}
-            className={`kanban-column${isOver ? ' drag-over' : ''}`}
+            className={`kanban-column${isOver ? ' drag-over' : ''}${isMobileActive ? ' kanban-col-active' : ''}`}
             onDragOver={(e) => {
               e.preventDefault();
               if (dragOverStatus !== col.value) {
@@ -119,19 +145,30 @@ export function TaskKanban({
                       </div>
 
                       <div className="kanban-move-row">
-                        {STATUS_OPTIONS.filter((s) => s.value !== task.status).map(
-                          (target) => (
-                            <button
-                              key={target.value}
-                              type="button"
-                              className="btn btn-ghost attendance-btn"
-                              disabled={isBusy}
-                              onClick={() => onStatusChange(task, target.value)}
-                            >
-                              → {target.label}
-                            </button>
-                          )
-                        )}
+                        {(() => {
+                          const currentIndex = STATUS_OPTIONS.findIndex(
+                            (s) => s.value === task.status
+                          );
+                          return STATUS_OPTIONS.map((target, targetIndex) => {
+                            if (target.value === task.status) return null;
+                            const isBackward = targetIndex < currentIndex;
+                            return (
+                              <button
+                                key={target.value}
+                                type="button"
+                                className="btn btn-ghost attendance-btn"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  onStatusChange(task, target.value)
+                                }
+                              >
+                                {isBackward
+                                  ? `← ${target.label}`
+                                  : `${target.label} →`}
+                              </button>
+                            );
+                          });
+                        })()}
                       </div>
 
                       <div className="card-actions" style={{ justifyContent: 'flex-end' }}>
@@ -158,6 +195,7 @@ export function TaskKanban({
           </div>
         );
       })}
+      </div>
     </section>
   );
 }

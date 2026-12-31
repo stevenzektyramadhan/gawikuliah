@@ -91,7 +91,8 @@ export function ScheduleForm({
   }
 
   return (
-    <form className="form" onSubmit={handleSubmit} noValidate>
+    <form className="modal-form" onSubmit={handleSubmit} noValidate>
+      <div className="modal-body form">
       {serverError && (
         <div className="form-banner-error" role="alert">
           {serverError}
@@ -218,8 +219,9 @@ export function ScheduleForm({
           <p className="field-error">{errors.link_kelas}</p>
         )}
       </div>
+      </div>
 
-      <div className="form-actions">
+      <div className="modal-footer">
         <button
           type="button"
           className="btn btn-secondary"

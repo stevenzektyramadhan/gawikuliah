@@ -31,6 +31,12 @@ export function deleteStudyNoteApi(id) {
   });
 }
 
+export function restoreStudyNoteApi(id) {
+  return apiFetch(`/api/study/notes/${id}/restore`, {
+    method: 'POST',
+  });
+}
+
 export function getPomodoroSessionsApi() {
   return apiFetch('/api/study/pomodoro');
 }

@@ -41,7 +41,7 @@ function formatPomodoro(row) {
 async function assertCourseOwned(courseId, userId) {
   if (courseId === null) return;
   const res = await db.execute({
-    sql: 'SELECT id FROM courses WHERE id = ? AND user_id = ?',
+    sql: 'SELECT id FROM courses WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
     args: [courseId, userId],
   });
   if (res.rows.length === 0) {
@@ -52,7 +52,7 @@ async function assertCourseOwned(courseId, userId) {
 async function assertTaskOwned(taskId, userId) {
   if (taskId === null) return;
   const res = await db.execute({
-    sql: 'SELECT id FROM tasks WHERE id = ? AND user_id = ?',
+    sql: 'SELECT id FROM tasks WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
     args: [taskId, userId],
   });
   if (res.rows.length === 0) {
@@ -63,7 +63,7 @@ async function assertTaskOwned(taskId, userId) {
 const NOTE_SELECT = `SELECT
   n.id,
   n.user_id,
-  n.course_id,
+  c.id AS course_id,
   c.nama AS course_nama,
   c.warna AS course_warna,
   n.judul,
@@ -71,11 +71,11 @@ const NOTE_SELECT = `SELECT
   n.created_at,
   n.updated_at
 FROM study_notes n
-LEFT JOIN courses c ON c.id = n.course_id AND c.user_id = n.user_id`;
+LEFT JOIN courses c ON c.id = n.course_id AND c.user_id = n.user_id AND c.deleted_at IS NULL`;
 
 async function fetchNoteById(noteId, userId) {
   const res = await db.execute({
-    sql: `${NOTE_SELECT} WHERE n.id = ? AND n.user_id = ?`,
+    sql: `${NOTE_SELECT} WHERE n.id = ? AND n.user_id = ? AND n.deleted_at IS NULL`,
     args: [noteId, userId],
   });
   return res.rows[0] ? formatNote(res.rows[0]) : null;
@@ -84,11 +84,11 @@ async function fetchNoteById(noteId, userId) {
 export async function listStudyNotes(req, res, next) {
   try {
     const { course_id, q } = req.query;
-    const conditions = ['n.user_id = ?'];
+    const conditions = ['n.user_id = ?', 'n.deleted_at IS NULL'];
     const args = [req.user.id];
 
     if (course_id !== undefined) {
-      conditions.push('n.course_id = ?');
+      conditions.push('c.id = ?');
       args.push(course_id);
     }
 
@@ -163,7 +163,7 @@ export async function deleteStudyNote(req, res, next) {
   try {
     const noteId = parsePositiveId(req.params.id, 'ID catatan');
     const delRes = await db.execute({
-      sql: 'DELETE FROM study_notes WHERE id = ? AND user_id = ?',
+      sql: "UPDATE study_notes SET deleted_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND user_id = ? AND deleted_at IS NULL",
       args: [noteId, req.user.id],
     });
 
@@ -171,7 +171,43 @@ export async function deleteStudyNote(req, res, next) {
       throw new HttpError(404, 'NOT_FOUND', 'Catatan belajar tidak ditemukan.');
     }
 
-    return ok(res, { deleted: true }, { message: 'Catatan belajar dihapus.' });
+    return ok(
+      res,
+      { deleted: true, id: noteId },
+      { message: 'Catatan belajar dihapus.' }
+    );
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function restoreStudyNote(req, res, next) {
+  try {
+    const noteId = parsePositiveId(req.params.id, 'ID catatan');
+    const deletedRes = await db.execute({
+      sql: 'SELECT id FROM study_notes WHERE id = ? AND user_id = ? AND deleted_at IS NOT NULL',
+      args: [noteId, req.user.id],
+    });
+
+    if (deletedRes.rows.length === 0) {
+      throw new HttpError(
+        404,
+        'NOT_FOUND',
+        'Catatan belajar yang dihapus tidak ditemukan.'
+      );
+    }
+
+    await db.execute({
+      sql: "UPDATE study_notes SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ? AND user_id = ?",
+      args: [noteId, req.user.id],
+    });
+
+    const note = await fetchNoteById(noteId, req.user.id);
+    return ok(
+      res,
+      { note },
+      { message: 'Catatan belajar berhasil dikembalikan.' }
+    );
   } catch (err) {
     return next(err);
   }
@@ -184,16 +220,16 @@ export async function listPomodoroSessions(req, res, next) {
         sql: `SELECT
                 p.id,
                 p.user_id,
-                p.course_id,
+                c.id AS course_id,
                 c.nama AS course_nama,
-                p.task_id,
+                t.id AS task_id,
                 t.judul AS task_judul,
                 p.durasi_menit,
                 p.mode,
                 p.completed_at
               FROM pomodoro_sessions p
-              LEFT JOIN courses c ON c.id = p.course_id AND c.user_id = p.user_id
-              LEFT JOIN tasks t ON t.id = p.task_id AND t.user_id = p.user_id
+              LEFT JOIN courses c ON c.id = p.course_id AND c.user_id = p.user_id AND c.deleted_at IS NULL
+              LEFT JOIN tasks t ON t.id = p.task_id AND t.user_id = p.user_id AND t.deleted_at IS NULL
               WHERE p.user_id = ?
               ORDER BY p.completed_at DESC, p.id DESC
               LIMIT 20`,
@@ -240,16 +276,16 @@ export async function createPomodoroSession(req, res, next) {
       sql: `SELECT
               p.id,
               p.user_id,
-              p.course_id,
+              c.id AS course_id,
               c.nama AS course_nama,
-              p.task_id,
+              t.id AS task_id,
               t.judul AS task_judul,
               p.durasi_menit,
               p.mode,
               p.completed_at
             FROM pomodoro_sessions p
-            LEFT JOIN courses c ON c.id = p.course_id AND c.user_id = p.user_id
-            LEFT JOIN tasks t ON t.id = p.task_id AND t.user_id = p.user_id
+            LEFT JOIN courses c ON c.id = p.course_id AND c.user_id = p.user_id AND c.deleted_at IS NULL
+            LEFT JOIN tasks t ON t.id = p.task_id AND t.user_id = p.user_id AND t.deleted_at IS NULL
             WHERE p.id = ? AND p.user_id = ?`,
       args: [Number(insertRes.lastInsertRowid), req.user.id],
     });

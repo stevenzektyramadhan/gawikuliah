@@ -8,6 +8,7 @@ import {
   archiveCourse,
   updateCourseAttendance,
   deleteCourse,
+  restoreCourse,
 } from '../controllers/courses.controller.js';
 import { auth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
@@ -34,5 +35,6 @@ router.patch(
   updateCourseAttendance
 );
 router.delete('/:id', deleteCourse);
+router.post('/:id/restore', restoreCourse);
 
 export default router;

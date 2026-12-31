@@ -34,3 +34,9 @@ export function deleteScheduleApi(id) {
     method: 'DELETE',
   });
 }
+
+export function restoreScheduleApi(id) {
+  return apiFetch(`/api/schedules/${id}/restore`, {
+    method: 'POST',
+  });
+}

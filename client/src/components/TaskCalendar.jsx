@@ -6,7 +6,7 @@ import {
   groupTasksByDate,
   toDateKey,
 } from '../utils/calendar.js';
-import { getDeadlineInfo } from '../utils/date.js';
+import { formatDateId, getDeadlineInfo } from '../utils/date.js';
 import TaskCard from './TaskCard.jsx';
 
 export function TaskCalendar({
@@ -117,7 +117,7 @@ export function TaskCalendar({
                 type="button"
                 className={`calendar-cell${!cell.isCurrentMonth ? ' muted' : ''}${isToday ? ' today' : ''}${isSelected ? ' selected' : ''}`}
                 onClick={() => setSelectedDateKey(cell.dateKey)}
-                aria-label={`Tanggal ${cell.dateKey}, ${dayTasks.length} tugas`}
+                aria-label={`Tanggal ${formatDateId(cell.dateKey)}, ${dayTasks.length} tugas`}
               >
                 <div className="calendar-cell-top">
                   <span className="calendar-day-num">{cell.dayNumber}</span>
@@ -158,7 +158,7 @@ export function TaskCalendar({
       <section className="calendar-day-detail" aria-live="polite">
         <div className="section-header">
           <h3 className="section-title">
-            Tugas pada {selectedDateKey} ({selectedTasks.length})
+            Tugas pada {formatDateId(selectedDateKey)} ({selectedTasks.length})
           </h3>
         </div>
         {selectedTasks.length === 0 ? (

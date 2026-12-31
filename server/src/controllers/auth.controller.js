@@ -304,6 +304,17 @@ export async function forgotPassword(req, res, next) {
   try {
     const { email } = req.body;
 
+    if (env.nodeEnv === 'production' && !isBrevoConfigured()) {
+      console.error(
+        'Konfigurasi Brevo belum tersedia di mode produksi untuk reset password.'
+      );
+      throw new HttpError(
+        503,
+        'EMAIL_SERVICE_UNAVAILABLE',
+        'Layanan pengiriman email reset password sedang tidak aktif. Silakan coba beberapa saat lagi.'
+      );
+    }
+
     const result = await db.execute({
       sql: 'SELECT id, nama, email FROM users WHERE email = ?',
       args: [email],
@@ -371,7 +382,7 @@ export async function forgotPassword(req, res, next) {
 
     return ok(res, responseData, {
       message:
-        'Jika email terdaftar, tautan reset password telah dikirim atau dibuat (berlaku 30 menit).',
+        'Jika emailmu terdaftar, tautan reset password telah dikirim (berlaku 30 menit).',
     });
   } catch (err) {
     return next(err);
@@ -399,7 +410,7 @@ export async function resetPassword(req, res, next) {
       throw new HttpError(
         400,
         'INVALID_RESET_TOKEN',
-        'Token reset password tidak valid atau sudah kedaluwarsa.'
+        'Tautan atau kode reset password tidak valid atau sudah kedaluwarsa. Silakan minta tautan baru.'
       );
     }
 
@@ -422,7 +433,7 @@ export async function resetPassword(req, res, next) {
     return ok(
       res,
       { reset: true },
-      { message: 'Password berhasil diatur ulang. Silakan login kembali.' }
+      { message: 'Password berhasil diatur ulang. Silakan masuk kembali.' }
     );
   } catch (err) {
     return next(err);

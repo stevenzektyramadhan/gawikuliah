@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { loginApi } from '../api/auth.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { BrandLogo } from '../components/Icons.jsx';
+import {
+  BrandLogo,
+  GradeIcon,
+  ScheduleIcon,
+  TaskIcon,
+} from '../components/Icons.jsx';
 import PasswordInput from '../components/PasswordInput.jsx';
 import Spinner from '../components/Spinner.jsx';
 
@@ -65,15 +70,54 @@ export function LoginPage() {
 
   return (
     <main className="auth-page">
-      <section className="auth-card">
-        <div className="auth-brand">
-          <BrandLogo size={34} />
-          <span>GawiKuliah</span>
-        </div>
-        <div className="auth-header">
-          <h1>Masuk ke Akun</h1>
-          <p>Kelola mata kuliah, jadwal mingguan, dan deadline tugas Anda.</p>
-        </div>
+      <div className="auth-split">
+        <section className="auth-intro" aria-label="Tentang GawiKuliah">
+          <div className="auth-brand">
+            <BrandLogo size={34} />
+            <span>GawiKuliah</span>
+          </div>
+          <h2 className="auth-intro-title">
+            Atur kuliah lebih tenang dalam satu tempat
+          </h2>
+          <p className="auth-intro-desc">
+            Satu aplikasi ringan untuk membantu kamu mengatur tugas, jadwal, kehadiran, dan target IPK.
+          </p>
+          <ul className="auth-feature-list">
+            <li className="auth-feature-item">
+              <span className="auth-feature-icon" aria-hidden="true">
+                <TaskIcon size={18} />
+              </span>
+              <div>
+                <strong>Tugas & Deadline</strong>
+                <span>Prioritas, checklist, Kanban, dan kalender bulanan.</span>
+              </div>
+            </li>
+            <li className="auth-feature-item">
+              <span className="auth-feature-icon" aria-hidden="true">
+                <ScheduleIcon size={18} />
+              </span>
+              <div>
+                <strong>Jadwal & Kehadiran</strong>
+                <span>Jadwal mingguan bebas bentrok serta pantau hadir & absen.</span>
+              </div>
+            </li>
+            <li className="auth-feature-item">
+              <span className="auth-feature-icon" aria-hidden="true">
+                <GradeIcon size={18} />
+              </span>
+              <div>
+                <strong>IPK & Catatan</strong>
+                <span>Hitung IPS/IPK, simulasi nilai ujian, Pomodoro, dan catatan belajar.</span>
+              </div>
+            </li>
+          </ul>
+        </section>
+
+        <section className="auth-card">
+          <div className="auth-header">
+            <h1>Masuk ke Akun</h1>
+            <p>Kelola mata kuliah, jadwal mingguan, dan deadline tugasmu.</p>
+          </div>
 
         <form className="form" onSubmit={handleSubmit} noValidate>
           {serverError && (
@@ -136,7 +180,8 @@ export function LoginPage() {
         <p className="auth-footer">
           Belum punya akun? <Link to="/register">Daftar di sini</Link>
         </p>
-      </section>
+        </section>
+      </div>
     </main>
   );
 }

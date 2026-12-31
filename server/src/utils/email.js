@@ -73,25 +73,25 @@ export function buildResetPasswordEmailPayload({
       <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#0F172A;">
         <h2 style="margin:0 0 12px;color:#4F46E5;">GawiKuliah</h2>
         <p>Halo <strong>${safeName}</strong>,</p>
-        <p>Kami menerima permintaan untuk mengatur ulang password akun GawiKuliah Anda. Klik tombol di bawah ini (berlaku selama 30 menit):</p>
+        <p>Kami menerima permintaan untuk mengatur ulang password akun GawiKuliah-mu. Klik tombol di bawah ini (berlaku selama 30 menit):</p>
         <p style="margin:24px 0;">
           <a href="${safeUrl}" style="display:inline-block;padding:12px 20px;background:#4F46E5;color:#FFFFFF;text-decoration:none;border-radius:8px;font-weight:600;">
             Atur Ulang Password
           </a>
         </p>
-        <p style="font-size:14px;color:#64748B;">Jika tombol tidak berfungsi, salin tautan berikut ke browser Anda:</p>
+        <p style="font-size:14px;color:#64748B;">Jika tombol tidak berfungsi, salin tautan berikut ke browser-mu:</p>
         <p style="font-size:13px;word-break:break-all;color:#475569;">${safeUrl}</p>
         <hr style="border:none;border-top:1px solid #E2E8F0;margin:24px 0;" />
-        <p style="font-size:12px;color:#64748B;">Jika Anda tidak meminta reset password, abaikan email ini.</p>
+        <p style="font-size:12px;color:#64748B;">Jika kamu tidak meminta reset password, abaikan email ini.</p>
       </div>
     `.trim(),
     textContent: [
       `Halo ${toName || 'Mahasiswa'},`,
       '',
-      'Kami menerima permintaan untuk mengatur ulang password akun GawiKuliah Anda.',
-      `Buka tautan berikut (berlaku 30 menit): ${resetUrl}`,
+      'Kami menerima permintaan untuk mengatur ulang password akun GawiKuliah-mu.',
+      `Buka tautan berikut (berlaku selama 30 menit): ${resetUrl}`,
       '',
-      'Jika Anda tidak meminta reset password, abaikan email ini.',
+      'Jika kamu tidak meminta reset password, abaikan email ini.',
     ].join('\n'),
   };
 }
@@ -139,7 +139,7 @@ export function buildDeadlineReminderEmailPayload({
       <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#0F172A;">
         <h2 style="margin:0 0 12px;color:#4F46E5;">Pengingat Deadline Tugas</h2>
         <p>Halo <strong>${safeName}</strong>,</p>
-        <p>Berikut daftar tugas Anda yang akan jatuh tempo dalam 24 jam ke depan:</p>
+        <p>Berikut daftar tugasmu yang akan jatuh tempo dalam 24 jam ke depan:</p>
         <ul style="padding-left:20px;margin:16px 0;">${itemsHtml}</ul>
         <p style="margin:24px 0;">
           <a href="${safeUrl}" style="display:inline-block;padding:12px 20px;background:#4F46E5;color:#FFFFFF;text-decoration:none;border-radius:8px;font-weight:600;">
@@ -151,7 +151,7 @@ export function buildDeadlineReminderEmailPayload({
     textContent: [
       `Halo ${toName || 'Mahasiswa'},`,
       '',
-      'Berikut daftar tugas Anda yang akan jatuh tempo dalam 24 jam ke depan:',
+      'Berikut daftar tugasmu yang akan jatuh tempo dalam 24 jam ke depan:',
       itemsText,
       '',
       `Buka daftar tugas: ${tasksUrl || 'http://localhost:5173/tasks'}`,

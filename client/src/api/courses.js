@@ -51,3 +51,9 @@ export function deleteCourseApi(id) {
     method: 'DELETE',
   });
 }
+
+export function restoreCourseApi(id) {
+  return apiFetch(`/api/courses/${id}/restore`, {
+    method: 'POST',
+  });
+}

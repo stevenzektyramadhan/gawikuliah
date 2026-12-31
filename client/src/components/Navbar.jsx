@@ -102,8 +102,12 @@ export function Navbar() {
         <div className="sidebar-footer">
           {user && (
             <div className="sidebar-user-box">
-              <p className="sidebar-user-name">{user.nama}</p>
-              <p className="sidebar-user-email">{user.email}</p>
+              <p className="sidebar-user-name" title={user.nama}>
+                {user.nama}
+              </p>
+              <p className="sidebar-user-email" title={user.email}>
+                {user.email}
+              </p>
             </div>
           )}
           <button

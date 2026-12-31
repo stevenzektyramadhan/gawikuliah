@@ -8,9 +8,9 @@ export function SkeletonBox({ className = '', height = '1rem', width = '100%' })
   );
 }
 
-export function DashboardSkeleton() {
+export function DashboardSkeleton({ label = 'Memuat ringkasan dashboard...' }) {
   return (
-    <div aria-busy="true" aria-label="Memuat ringkasan dashboard...">
+    <div aria-busy="true" aria-label={label}>
       <div className="stats-grid">
         {[1, 2, 3, 4].map((n) => (
           <div key={n} className="card stat-card">
@@ -34,13 +34,12 @@ export function DashboardSkeleton() {
   );
 }
 
-export function CardGridSkeleton({ count = 3 }) {
+export function CardGridSkeleton({
+  count = 3,
+  label = 'Memuat daftar mata kuliah...',
+}) {
   return (
-    <div
-      className="grid-cards"
-      aria-busy="true"
-      aria-label="Memuat daftar kartu..."
-    >
+    <div className="grid-cards" aria-busy="true" aria-label={label}>
       {Array.from({ length: count }).map((_, idx) => (
         <div key={idx} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
           <SkeletonBox width="70%" height="1.25rem" />
@@ -53,13 +52,9 @@ export function CardGridSkeleton({ count = 3 }) {
   );
 }
 
-export function ListSkeleton({ count = 3 }) {
+export function ListSkeleton({ count = 3, label = 'Memuat daftar...' }) {
   return (
-    <div
-      className="task-list"
-      aria-busy="true"
-      aria-label="Memuat daftar..."
-    >
+    <div className="task-list" aria-busy="true" aria-label={label}>
       {Array.from({ length: count }).map((_, idx) => (
         <div key={idx} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 'var(--space-3)' }}>
@@ -74,13 +69,13 @@ export function ListSkeleton({ count = 3 }) {
   );
 }
 
-export function ScheduleSkeleton() {
+export function ScheduleSkeleton({ label = 'Memuat jadwal kuliah...' }) {
   return (
     <div
       className="schedule-desktop-grid"
       style={{ display: 'grid' }}
       aria-busy="true"
-      aria-label="Memuat jadwal kuliah..."
+      aria-label={label}
     >
       {[1, 2, 3, 4, 5, 6, 7].map((day) => (
         <div key={day} className="schedule-col">

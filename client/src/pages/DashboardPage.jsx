@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { PRIORITY_LABELS, STATUS_LABELS } from '../utils/constants.js';
 import {
   formatDateTimeId,
+  formatTimeId,
   formatTodayLongId,
   getLocalNow,
   getScheduleTimeStatus,
@@ -36,7 +37,7 @@ const SCHEDULE_STATUS_BADGE = {
 export function DashboardPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const { data, loading, error, refetch } = useFetch(
+  const { data, initialLoading, hasLoaded, error, refetch } = useFetch(
     () => getDashboardSummaryApi(getLocalNow()),
     null
   );
@@ -102,9 +103,11 @@ export function DashboardPage() {
         </Link>
       </nav>
 
-      {loading && <DashboardSkeleton />}
+      {initialLoading && (
+        <DashboardSkeleton label="Memuat ringkasan dashboard..." />
+      )}
 
-      {!loading && error && (
+      {!initialLoading && error && !hasLoaded && (
         <section className="state-box" role="alert">
           <p>{error}</p>
           <button type="button" className="btn btn-primary" onClick={refetch}>
@@ -113,7 +116,7 @@ export function DashboardPage() {
         </section>
       )}
 
-      {!loading && !error && data && (
+      {hasLoaded && data && (
         <>
           {showOnboarding && (
             <section
@@ -124,7 +127,7 @@ export function DashboardPage() {
                 Selamat datang di GawiKuliah
               </h2>
               <p className="page-subtitle" style={{ marginBottom: 'var(--space-3)' }}>
-                Mulai atur semester Anda dalam 3 langkah singkat:
+                Mulai atur semester kamu dalam 3 langkah singkat:
               </p>
               <div className="onboarding-steps">
                 <Link to="/courses" className="onboarding-step">
@@ -186,8 +189,12 @@ export function DashboardPage() {
               </div>
 
               {data.jadwal_hari_ini.length === 0 ? (
-                <div className="state-box">
+                <div className="state-box state-box-compact">
                   <p>Tidak ada kuliah hari ini</p>
+                  <Link to="/schedule" className="btn btn-secondary">
+                    <PlusIcon size={15} />
+                    <span>Tambah Jadwal</span>
+                  </Link>
                 </div>
               ) : (
                 <div className="simple-list">
@@ -217,7 +224,8 @@ export function DashboardPage() {
                           )}
                         </div>
                         <div className="schedule-block-time">
-                          {item.jam_mulai} – {item.jam_selesai}
+                          {formatTimeId(item.jam_mulai)} –{' '}
+                          {formatTimeId(item.jam_selesai)}
                         </div>
                         {item.ruangan && (
                           <div className="schedule-block-room">
@@ -252,8 +260,12 @@ export function DashboardPage() {
               </div>
 
               {data.deadline_terdekat.length === 0 ? (
-                <div className="state-box">
+                <div className="state-box state-box-compact">
                   <p>Tidak ada tugas yang menunggu deadline.</p>
+                  <Link to="/tasks" className="btn btn-secondary">
+                    <PlusIcon size={15} />
+                    <span>Tambah Tugas</span>
+                  </Link>
                 </div>
               ) : (
                 <div className="simple-list">

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { DAYS } from '../utils/constants.js';
-import { getScheduleTimeStatus, getTodayHari } from '../utils/date.js';
+import { formatTimeId, getScheduleTimeStatus, getTodayHari } from '../utils/date.js';
 import { EditIcon, TrashIcon } from './Icons.jsx';
 
 function isSafeHttpUrl(url) {
@@ -25,7 +25,7 @@ function ScheduleBlock({ item, isToday = false, onEdit, onDelete }) {
           )}
         </div>
         <div className="schedule-block-time">
-          {item.jam_mulai} – {item.jam_selesai}
+          {formatTimeId(item.jam_mulai)} – {formatTimeId(item.jam_selesai)}
         </div>
         {item.ruangan && (
           <div className="schedule-block-room">Ruangan: {item.ruangan}</div>

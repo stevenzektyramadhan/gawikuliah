@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS courses (
   target_pertemuan INTEGER NOT NULL DEFAULT 14 CHECK (target_pertemuan BETWEEN 1 AND 32),
   nilai_huruf TEXT,
   nilai_angka REAL,
+  deleted_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT
 );
@@ -33,6 +34,7 @@ CREATE TABLE IF NOT EXISTS schedules (
   jam_selesai TEXT NOT NULL,
   ruangan TEXT,
   link_kelas TEXT,
+  deleted_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -47,6 +49,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   status TEXT NOT NULL DEFAULT 'todo' CHECK (status IN ('todo','doing','done')),
   completed_at TEXT,
   reminder_sent_at TEXT,
+  deleted_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT
 );
@@ -75,6 +78,7 @@ CREATE TABLE IF NOT EXISTS study_notes (
   course_id INTEGER REFERENCES courses(id) ON DELETE SET NULL,
   judul TEXT NOT NULL,
   isi TEXT NOT NULL,
+  deleted_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT
 );

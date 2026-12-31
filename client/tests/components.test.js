@@ -129,6 +129,9 @@ test('TaskKanban renders 3 status columns and groups tasks cleanly', async () =>
   assert.match(html, /Selesai/);
   assert.match(html, /Tugas Todo/);
   assert.match(html, /Tugas Done/);
+  assert.match(html, /Dikerjakan →/);
+  assert.match(html, /Selesai →/);
+  assert.match(html, /← Belum/);
 });
 
 test('TaskCalendar renders monthly grid and day detail section', async () => {
@@ -170,4 +173,30 @@ test('PasswordInput and DashboardSkeleton render accessible UI markup', async ()
   const skelHtml = renderToStaticMarkup(React.createElement(DashboardSkeleton));
   assert.match(skelHtml, /aria-busy="true"/);
   assert.match(skelHtml, /skeleton-box/);
+});
+
+test('CourseForm uses readable Indonesian color names for screen readers', async () => {
+  const { CourseForm } = await importComponent('src/components/CourseForm.jsx');
+  const html = renderToStaticMarkup(
+    React.createElement(CourseForm, {
+      onSubmit: () => {},
+      onCancel: () => {},
+    })
+  );
+
+  assert.match(html, /aria-label="Warna Indigo"/);
+  assert.match(html, /aria-label="Warna Teal"/);
+  assert.doesNotMatch(html, /aria-label="Warna #/);
+});
+
+test('CardGridSkeleton uses custom page-specific aria-label', async () => {
+  const { CardGridSkeleton } = await importComponent('src/components/Skeleton.jsx');
+  const html = renderToStaticMarkup(
+    React.createElement(CardGridSkeleton, {
+      count: 2,
+      label: 'Memuat daftar mata kuliah...',
+    })
+  );
+
+  assert.match(html, /aria-label="Memuat daftar mata kuliah..."/);
 });

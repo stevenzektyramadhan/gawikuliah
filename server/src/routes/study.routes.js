@@ -4,6 +4,7 @@ import {
   createStudyNote,
   updateStudyNote,
   deleteStudyNote,
+  restoreStudyNote,
   listPomodoroSessions,
   createPomodoroSession,
 } from '../controllers/study.controller.js';
@@ -23,6 +24,7 @@ router.get('/notes', validate(studyNoteQuerySchema, 'query'), listStudyNotes);
 router.post('/notes', validate(studyNoteBodySchema), createStudyNote);
 router.put('/notes/:id', validate(studyNoteBodySchema), updateStudyNote);
 router.delete('/notes/:id', deleteStudyNote);
+router.post('/notes/:id/restore', restoreStudyNote);
 
 router.get('/pomodoro', listPomodoroSessions);
 router.post('/pomodoro', validate(pomodoroCreateSchema), createPomodoroSession);

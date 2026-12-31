@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import express from 'express';
 import cors from 'cors';
 import { env } from './config/env.js';
+import { ensureMigrated } from './db/migrate.js';
 import authRoutes from './routes/auth.routes.js';
 import coursesRoutes from './routes/courses.routes.js';
 import schedulesRoutes from './routes/schedules.routes.js';
@@ -11,6 +12,7 @@ import studyRoutes from './routes/study.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { securityHeaders } from './middleware/security.js';
 import { runScheduledDeadlineReminders } from './utils/reminders.js';
+import { purgeExpiredSoftDeletedRecords } from './utils/cleanup.js';
 import { fail, ok } from './utils/response.js';
 
 const app = express();
@@ -54,6 +56,16 @@ app.get('/api/health', (req, res) => {
   res.status(200).json({ success: true });
 });
 
+// Pastikan skema database selalu mutakhir (idempoten, di-cache sekali per cold start)
+app.use('/api', async (req, res, next) => {
+  try {
+    await ensureMigrated();
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // Endpoint cron pengingat deadline harian (untuk Vercel Cron / cron eksternal)
 app.get('/api/cron/reminders', async (req, res, next) => {
   try {
@@ -83,8 +95,11 @@ app.get('/api/cron/reminders', async (req, res, next) => {
       });
     }
 
-    const result = await runScheduledDeadlineReminders();
-    return ok(res, result);
+    const [reminderResult, cleanupResult] = await Promise.all([
+      runScheduledDeadlineReminders(),
+      purgeExpiredSoftDeletedRecords(),
+    ]);
+    return ok(res, { ...reminderResult, cleanup: cleanupResult });
   } catch (err) {
     return next(err);
   }

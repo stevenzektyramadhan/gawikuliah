@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { PRIORITY_OPTIONS } from '../utils/constants.js';
 import {
+  formatDateTimeId,
   fromDateTimeLocalInput,
-  getLocalNow,
+  getDefaultTaskDeadline,
+  parseLocalDateTime,
   toDateTimeLocalInput,
 } from '../utils/date.js';
 
@@ -22,7 +24,7 @@ export function TaskForm({
   const [deadlineInput, setDeadlineInput] = useState(() =>
     initialData?.deadline
       ? toDateTimeLocalInput(initialData.deadline)
-      : toDateTimeLocalInput(getLocalNow())
+      : toDateTimeLocalInput(getDefaultTaskDeadline())
   );
   const [prioritas, setPrioritas] = useState(
     initialData?.prioritas || 'sedang'
@@ -50,6 +52,13 @@ export function TaskForm({
   if (!formattedDeadline) {
     errors.deadline = 'Deadline wajib diisi.';
   }
+
+  const parsedDeadline = formattedDeadline
+    ? parseLocalDateTime(formattedDeadline)
+    : null;
+  const isPastDeadline = Boolean(
+    parsedDeadline && parsedDeadline.getTime() < Date.now()
+  );
 
   if (deskripsi.trim().length > 2000) {
     errors.deskripsi = 'Deskripsi maksimal 2000 karakter.';
@@ -97,7 +106,8 @@ export function TaskForm({
   }
 
   return (
-    <form className="form" onSubmit={handleSubmit} noValidate>
+    <form className="modal-form" onSubmit={handleSubmit} noValidate>
+      <div className="modal-body form">
       {serverError && (
         <div className="form-banner-error" role="alert">
           {serverError}
@@ -197,6 +207,16 @@ export function TaskForm({
         {touched.deadline && errors.deadline && (
           <p className="field-error">{errors.deadline}</p>
         )}
+        {!errors.deadline && formattedDeadline && (
+          <p className="field-hint">
+            Format tampilan: {formatDateTimeId(formattedDeadline)}
+          </p>
+        )}
+        {!errors.deadline && isPastDeadline && (
+          <p className="field-warning" role="status">
+            Deadline ini sudah lewat. Tugas akan langsung tercatat terlambat.
+          </p>
+        )}
       </div>
 
       <div className="form-field">
@@ -256,8 +276,9 @@ export function TaskForm({
           </ul>
         )}
       </div>
+      </div>
 
-      <div className="form-actions">
+      <div className="modal-footer">
         <button
           type="button"
           className="btn btn-secondary"
